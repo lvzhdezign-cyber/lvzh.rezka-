@@ -1,62 +1,34 @@
 import os
 import sys
-
-
-def _fix_tkinter_env():
-    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
-    search_roots = [
-        base,
-        os.path.join(base, "_internal"),
-        os.path.join(base, "_tcl_data"),
-        os.path.join(base, "lib"),
-    ]
-    for root_dir in search_roots:
-        if not os.path.isdir(root_dir):
-            continue
-        try:
-            entries = os.listdir(root_dir)
-        except OSError:
-            continue
-        for name in entries:
-            full = os.path.join(root_dir, name)
-            if not os.path.isdir(full):
-                continue
-            low = name.lower()
-            if low.startswith("tcl") and os.path.exists(os.path.join(full, "init.tcl")):
-                os.environ.setdefault("TCL_LIBRARY", full)
-            if low.startswith("tk") and os.path.exists(os.path.join(full, "tk.tcl")):
-                os.environ.setdefault("TK_LIBRARY", full)
-
-
-_fix_tkinter_env()
-
+import json
 import glob
-import math
 import random
 import shutil
 import threading
 import subprocess
+import webbrowser
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog
 import numpy as np
 
 
 def get_ffmpeg_paths():
     base_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
-    candidates_ffmpeg = [
+    candidates_ff = [
         os.path.join(base_dir, "ffmpeg.exe"),
         os.path.join(base_dir, "_internal", "ffmpeg.exe"),
         shutil.which("ffmpeg"),
     ]
-    candidates_ffprobe = [
+    candidates_fp = [
         os.path.join(base_dir, "ffprobe.exe"),
         os.path.join(base_dir, "_internal", "ffprobe.exe"),
         shutil.which("ffprobe"),
     ]
-
-    ffmpeg_bin = next((p for p in candidates_ffmpeg if p and os.path.exists(p)), None)
-    ffprobe_bin = next((p for p in candidates_ffprobe if p and os.path.exists(p)), None)
-    return ffmpeg_bin, ffprobe_bin
+    ff = next((p for p in candidates_ff if p and os.path.exists(p)), None)
+    fp = next((p for p in candidates_fp if p and os.path.exists(p)), None)
+    return ff, fp
 
 
 def get_duration(video_path, ffprobe_bin):
@@ -73,7 +45,7 @@ def get_duration(video_path, ffprobe_bin):
         return 0.0
 
 
-def find_moments_by_energy(video_path, ffmpeg_bin, ffprobe_bin, clip_len=30, top_n=3):
+def find_moments_energy(video_path, ffmpeg_bin, ffprobe_bin, clip_len=30, top_n=5):
     total_dur = get_duration(video_path, ffprobe_bin)
     if total_dur <= clip_len:
         return [0.0]
@@ -96,599 +68,702 @@ def find_moments_by_energy(video_path, ffmpeg_bin, ffprobe_bin, clip_len=30, top
         for i in range(total_secs)
     ])
 
-    window_scores = []
+    scores = []
     for start in range(0, total_secs - clip_len):
-        score = float(np.mean(sec_energy[start:start + clip_len]))
-        window_scores.append((score, start))
+        scores.append((float(np.mean(sec_energy[start:start + clip_len])), start))
+    scores.sort(reverse=True, key=lambda x: x[0])
 
-    window_scores.sort(reverse=True, key=lambda x: x[0])
-
-    selected = []
-    for _, start in window_scores:
-        if all(abs(start - s) >= clip_len for s in selected):
-            selected.append(float(start))
-        if len(selected) >= top_n:
+    picked = []
+    for _, st in scores:
+        if all(abs(st - p) >= clip_len for p in picked):
+            picked.append(float(st))
+        if len(picked) >= top_n:
             break
-
-    selected.sort()
-    return selected if selected else [0.0]
-
-
-def find_moments_evenly(video_path, ffprobe_bin, clip_len=30, top_n=3):
-    total_dur = get_duration(video_path, ffprobe_bin)
-    if total_dur <= clip_len or top_n <= 1:
-        return [0.0]
-    max_start = max(0.0, total_dur - clip_len)
-    if top_n == 1:
-        return [0.0]
-    step = max_start / (top_n - 1)
-    return [round(i * step, 2) for i in range(top_n)]
+    picked.sort()
+    return picked if picked else [0.0]
 
 
-class NeonStudioApp:
-    BG_MAIN = "#090D16"
-    BG_CARD = "#111827"
-    BG_CARD_ALT = "#172033"
-    BG_INPUT = "#0D1320"
-    BORDER = "#243049"
-    ACCENT = "#7C3AED"
-    ACCENT_HOVER = "#8B5CF6"
-    SUCCESS = "#10B981"
-    SUCCESS_HOVER = "#059669"
-    TEXT_MAIN = "#F8FAFC"
-    TEXT_MUTED = "#94A3B8"
+HTML_PAGE = r"""<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>STUDIO // Vertical Clips</title>
+<style>
+  :root {
+    --bg: #06080d;
+    --card: #101420;
+    --card-2: #171c2c;
+    --line: rgba(255,255,255,0.09);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #7c5cff;
+    --accent-2: #22d3ee;
+    --ok: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: 'Segoe UI', Inter, Arial, sans-serif;
+    min-height: 100vh; overflow-x: hidden; position: relative;
+  }
+  .glow-1 {
+    position: fixed; top: -180px; left: -120px; width: 540px; height: 540px;
+    background: radial-gradient(circle, rgba(124,92,255,0.32), transparent 70%);
+    filter: blur(26px); pointer-events: none; z-index: 0;
+    animation: drift 9s ease-in-out infinite alternate;
+  }
+  .glow-2 {
+    position: fixed; bottom: -200px; right: -120px; width: 580px; height: 580px;
+    background: radial-gradient(circle, rgba(34,211,238,0.22), transparent 70%);
+    filter: blur(30px); pointer-events: none; z-index: 0;
+    animation: drift 11s ease-in-out infinite alternate-reverse;
+  }
+  @keyframes drift {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(35px, -25px) scale(1.08); }
+  }
+  .wrap {
+    position: relative; z-index: 1;
+    max-width: 1280px; margin: 0 auto; padding: 20px 24px 96px;
+  }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 800; }
+  .logo-badge {
+    width: 38px; height: 38px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center; font-weight: 900; color: #06080d;
+    box-shadow: 0 0 26px rgba(124,92,255,0.5);
+  }
+  .pill {
+    background: rgba(255,255,255,0.06); border: 1px solid var(--line);
+    padding: 7px 14px; border-radius: 999px; font-size: 12px; color: var(--muted);
+  }
+  .grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 18px; }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
 
-    def __init__(self, root):
-        self.root = root
-        self.root.title("CLIPFORGE STUDIO // Вертикальный монтаж 9:16 & Баннеры")
-        self.root.configure(bg=self.BG_MAIN)
+  .card {
+    background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015));
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--line); border-radius: 20px; padding: 18px; margin-bottom: 16px;
+    box-shadow: 0 16px 38px rgba(0,0,0,0.48);
+  }
+  .card-title { font-size: 16px; font-weight: 700; margin: 0 0 6px; }
+  .card-sub { font-size: 13px; color: var(--muted); margin: 0 0 14px; line-height: 1.45; }
 
-        self.is_fullscreen = True
-        self.root.attributes("-fullscreen", True)
-        self.root.bind("<F11>", self.toggle_fullscreen)
-        self.root.bind("<Escape>", lambda e: self.set_fullscreen(False))
+  .input-line { display: flex; gap: 8px; margin-bottom: 10px; }
+  input[type="text"], select, input[type="number"] {
+    width: 100%; background: #090c13; border: 1px solid var(--line);
+    color: var(--text); border-radius: 12px; padding: 10px 12px; font-size: 13px; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
 
-        self.video_path = tk.StringVar()
-        self.bg_folder = tk.StringVar()
-        self.out_folder = tk.StringVar(value=os.path.join(os.path.expanduser("~"), "Desktop", "ClipForge_Output"))
-        self.banners_list = []
+  .btn {
+    background: var(--card-2); border: 1px solid var(--line); color: var(--text);
+    padding: 10px 14px; border-radius: 12px; font-size: 13px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { background: #22293f; }
+  .btn-primary {
+    width: 100%; padding: 14px 18px; border: none; border-radius: 14px;
+    background: linear-gradient(135deg, var(--accent), #5b3df5 55%, var(--accent-2));
+    color: #fff; font-size: 15px; font-weight: 800; letter-spacing: 0.4px;
+    cursor: pointer; box-shadow: 0 8px 28px rgba(124,92,255,0.45);
+  }
 
-        self.clip_len = tk.IntVar(value=30)
-        self.clip_count = tk.IntVar(value=3)
-        self.moment_mode = tk.StringVar(value="По громкости (хиты)")
-        self.banner_pos = tk.StringVar(value="Центр стыка")
-        self.banner_scale_pct = tk.IntVar(value=68)
-        self.banner_alpha = tk.DoubleVar(value=1.0)
-        self.banner_cycle = tk.StringVar(value="Случайный баннер")
-        self.render_preset = tk.StringVar(value="Баланс (быстро + чётко)")
-        self.mute_bg = tk.BooleanVar(value=True)
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+  .chip {
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: var(--card-2); border: 1px solid var(--line); color: var(--muted); cursor: pointer;
+  }
+  .chip.active { background: var(--accent); color: #fff; border-color: transparent; }
 
-        self.is_running = False
-        self.anim_phase = 0.0
-        self.progress_val = 0.0
-        self.status_text = tk.StringVar(value="ГОТОВ К РАБОТЕ")
+  .bg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+  .bg-tile {
+    height: 76px; border-radius: 14px; border: 1px solid var(--line); padding: 10px;
+    display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer;
+    background: linear-gradient(135deg, #1b2236, #101420);
+  }
+  .bg-tile.selected { border-color: var(--accent-2); box-shadow: 0 0 18px rgba(34,211,238,0.25); }
+  .bg-tile span { font-size: 12px; font-weight: 700; }
+  .bg-tile small { font-size: 10px; color: var(--muted); }
 
-        self._setup_styles()
-        self._build_layout()
-        self._update_preview()
-        self._animate_loop()
+  .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+  .row-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 10px; }
+  label.lbl { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
 
-    def _setup_styles(self):
-        style = ttk.Style()
-        style.theme_use("clam")
-        style.configure(
-            "Studio.TCombobox",
-            fieldbackground=self.BG_INPUT,
-            background=self.BG_CARD_ALT,
-            foreground=self.TEXT_MAIN,
-            arrowcolor=self.TEXT_MAIN,
-            bordercolor=self.BORDER,
-            lightcolor=self.BG_CARD_ALT,
-            darkcolor=self.BG_CARD_ALT,
-            padding=6
+  .preview-box {
+    width: 240px; height: 426px; margin: 0 auto 14px; border-radius: 22px;
+    border: 2px solid rgba(255,255,255,0.14); overflow: hidden;
+    display: flex; flex-direction: column; position: relative;
+    background: #05070c; box-shadow: 0 18px 44px rgba(0,0,0,0.65);
+  }
+  .pv-top {
+    background: linear-gradient(180deg, #1b2438, #111622);
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    padding: 10px; font-size: 12px; font-weight: 700; color: #dbeafe;
+  }
+  .pv-bot {
+    flex: 1; background: linear-gradient(180deg, #0d1320, #16102b);
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    padding: 10px; font-size: 12px; font-weight: 700; color: #a5f3fc;
+  }
+  .pv-banner {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    color: #06080d; font-weight: 900; font-size: 11px;
+    padding: 5px 14px; border-radius: 999px;
+  }
+
+  .pct-big { font-size: 32px; font-weight: 900; margin: 0; }
+  .pct-sub { font-size: 12px; color: var(--muted); margin: 2px 0 12px; }
+  .step-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,0.025);
+    border: 1px solid var(--line); margin-bottom: 7px; font-size: 13px;
+  }
+  .step-dot { width: 10px; height: 10px; border-radius: 50%; background: #334155; }
+  .step-item.done .step-dot { background: var(--ok); }
+  .step-item.active .step-dot { background: var(--accent-2); }
+
+  .log {
+    background: #070a10; border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px; height: 130px; overflow-y: auto;
+    font-family: Consolas, monospace; font-size: 11px; color: #cbd5e1;
+  }
+
+  .dock {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 19, 30, 0.9); backdrop-filter: blur(18px);
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 20px;
+    padding: 6px 10px; display: flex; gap: 6px; z-index: 20;
+  }
+  .dock-btn {
+    background: transparent; border: none; color: var(--muted);
+    padding: 8px 16px; border-radius: 14px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .dock-btn.active { background: rgba(124,92,255,0.22); color: #fff; }
+</style>
+</head>
+<body>
+  <div class="glow-1"></div>
+  <div class="glow-2"></div>
+
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo-badge">V</div>
+        <span>STUDIO <span style="color:var(--muted);font-weight:500;font-size:14px;">// 9:16 Auto Clipper</span></span>
+      </div>
+      <div class="pill" id="statusPill">Готово к запуску</div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <div class="card-title">Новый эфир / ролик</div>
+          <div class="card-sub">Ссылка на видео или файл с ПК — нарежем на вертикальные ролики с фоном и баннером.</div>
+
+          <div class="input-line">
+            <input type="text" id="videoSrc" placeholder="Вставь ссылку на видео или путь к .mp4...">
+            <button class="btn" onclick="pick('video')">Файл</button>
+          </div>
+          <div class="input-line">
+            <input type="text" id="bgFolder" placeholder="Папка с нижними фоновыми видео (.mp4)...">
+            <button class="btn" onclick="pick('bg')">Фоны</button>
+          </div>
+          <div class="input-line">
+            <input type="text" id="bannerPath" placeholder="Баннер (.png) — логотип, плашка или промо...">
+            <button class="btn" onclick="pick('banner')">Баннер</button>
+          </div>
+          <div class="input-line">
+            <input type="text" id="outFolder" placeholder="Папка сохранения готовых роликов...">
+            <button class="btn" onclick="pick('out')">Куда</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Фон снизу, качество и параметры</div>
+          <div class="card-sub">Выбери категорию фона, долю кадра, качество и длину нарезки.</div>
+
+          <div class="chips" id="catChips">
+            <div class="chip active" onclick="pickCat(this, 'Все')">Все</div>
+            <div class="chip" onclick="pickCat(this, 'Залипательное')">Залипательное</div>
+            <div class="chip" onclick="pickCat(this, 'GTA')">GTA</div>
+            <div class="chip" onclick="pickCat(this, 'Minecraft')">Minecraft</div>
+            <div class="chip" onclick="pickCat(this, 'Subway')">Subway</div>
+          </div>
+
+          <div class="bg-grid">
+            <div class="bg-tile selected" onclick="selectTile(this, 'Спирали и неон')">
+              <span>Спирали и неон</span><small>Залипательное</small>
+            </div>
+            <div class="bg-tile" onclick="selectTile(this, 'Ночной дрифт')">
+              <span>Ночной дрифт</span><small>GTA</small>
+            </div>
+            <div class="bg-tile" onclick="selectTile(this, 'Паркур')">
+              <span>Паркур</span><small>Minecraft</small>
+            </div>
+          </div>
+
+          <div class="row-3">
+            <div>
+              <label class="lbl">Доля фона снизу</label>
+              <select id="bgShare" onchange="updatePreview()">
+                <option value="0.5" selected>50% (половина)</option>
+                <option value="0.6">60%</option>
+                <option value="0.7">70%</option>
+              </select>
+            </div>
+            <div>
+              <label class="lbl">Позиция баннера</label>
+              <select id="bannerPos" onchange="updatePreview()">
+                <option value="center" selected>На стыке</option>
+                <option value="top">Сверху</option>
+                <option value="bottom">Снизу</option>
+              </select>
+            </div>
+            <div>
+              <label class="lbl">Размер баннера (%)</label>
+              <input type="number" id="bannerScale" value="65" min="25" max="95" onchange="updatePreview()">
+            </div>
+          </div>
+
+          <div class="row-3">
+            <div>
+              <label class="lbl">Длина ролика (сек)</label>
+              <input type="number" id="clipLen" value="30" min="10" max="120">
+            </div>
+            <div>
+              <label class="lbl">Кол-во роликов</label>
+              <input type="number" id="clipCount" value="5" min="1" max="20">
+            </div>
+            <div>
+              <label class="lbl">Качество видео</label>
+              <select id="quality">
+                <option value="1080_high" selected>1080p Высокое</option>
+                <option value="1080_fast">1080p Быстрое</option>
+                <option value="720_fast">720p Лёгкое</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div>
+              <label class="lbl">Поиск моментов</label>
+              <select id="momentMode">
+                <option value="loud" selected>По громкости / пикам</option>
+                <option value="even">Равномерно по видео</option>
+              </select>
+            </div>
+            <div>
+              <label class="lbl">Звук фона</label>
+              <select id="muteBg">
+                <option value="1" selected>Заглушить фон</option>
+                <option value="0">Оставить тихо</option>
+              </select>
+            </div>
+          </div>
+
+          <button class="btn-primary" onclick="runBuild()">▶ НАРЕЗАТЬ РОЛИКИ</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="card-title">Превью 9:16 и ход сборки</div>
+          <div class="card-sub" id="previewCaption">Верх 50% • Низ 50% • Баннер: center</div>
+
+          <div class="preview-box">
+            <div class="pv-top" id="pvTop" style="height:50%;">ВИДЕО СВЕРХУ</div>
+            <div class="pv-bot" id="pvBot">ФОН СНИЗУ</div>
+            <div class="pv-banner" id="pvBanner" style="top:46%;">БАННЕР</div>
+          </div>
+
+          <div class="pct-big" id="pctText">0%</div>
+          <div class="pct-sub" id="pctSub">Ожидание запуска</div>
+
+          <div class="step-item" id="st_dl"><span>Источник / поток</span><div class="step-dot"></div></div>
+          <div class="step-item" id="st_snd"><span>Анализ звука</span><div class="step-dot"></div></div>
+          <div class="step-item" id="st_find"><span>Поиск моментов</span><div class="step-dot"></div></div>
+          <div class="step-item" id="st_cut"><span>Нарезка и сборка 9:16</span><div class="step-dot"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Лог</div>
+          <div class="log" id="logBox"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dock">
+    <button class="dock-btn active" onclick="setTab(this)">Эфиры</button>
+    <button class="dock-btn" onclick="setTab(this)">Готовые</button>
+    <button class="dock-btn" onclick="setTab(this)">Баннеры</button>
+    <button class="dock-btn" onclick="setTab(this)">Настройки</button>
+  </div>
+
+<script>
+  let selectedBgName = "Спирали и неон";
+
+  function appendLog(msg) {
+    const box = document.getElementById("logBox");
+    box.innerHTML += msg + "<br>";
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function pickCat(el, cat) {
+    document.querySelectorAll("#catChips .chip").forEach(c => c.classList.remove("active"));
+    el.classList.add("active");
+    appendLog("Категория фонов: " + cat);
+  }
+
+  function selectTile(el, name) {
+    document.querySelectorAll(".bg-tile").forEach(t => t.classList.remove("selected"));
+    el.classList.add("selected");
+    selectedBgName = name;
+    updatePreview();
+  }
+
+  function setTab(el) {
+    document.querySelectorAll(".dock-btn").forEach(b => b.classList.remove("active"));
+    el.classList.add("active");
+  }
+
+  function updatePreview() {
+    const share = parseFloat(document.getElementById("bgShare").value || "0.5");
+    const topPct = Math.round((1 - share) * 100);
+    const pos = document.getElementById("bannerPos").value;
+    const scale = parseInt(document.getElementById("bannerScale").value || "65", 10);
+
+    document.getElementById("pvTop").style.height = topPct + "%";
+    const bnr = document.getElementById("pvBanner");
+    bnr.style.width = Math.min(92, Math.max(30, scale)) + "%";
+    bnr.style.textAlign = "center";
+
+    if (pos === "top") { bnr.style.top = "14px"; }
+    else if (pos === "bottom") { bnr.style.top = "378px"; }
+    else { bnr.style.top = (topPct * 4.26 - 14) + "px"; }
+
+    document.getElementById("previewCaption").innerText =
+      `Верх ${topPct}% • Низ ${Math.round(share*100)}% (${selectedBgName}) • Баннер: ${pos}`;
+  }
+
+  async function pick(kind) {
+    const r = await fetch("/api/pick?kind=" + encodeURIComponent(kind));
+    const data = await r.json();
+    if (!data.path) return;
+    if (kind === "video") document.getElementById("videoSrc").value = data.path;
+    if (kind === "bg") document.getElementById("bgFolder").value = data.path;
+    if (kind === "banner") document.getElementById("bannerPath").value = data.path;
+    if (kind === "out") document.getElementById("outFolder").value = data.path;
+  }
+
+  async function runBuild() {
+    const payload = {
+      videoSrc: document.getElementById("videoSrc").value.trim(),
+      bgFolder: document.getElementById("bgFolder").value.trim(),
+      bannerPath: document.getElementById("bannerPath").value.trim(),
+      outFolder: document.getElementById("outFolder").value.trim(),
+      bgShare: parseFloat(document.getElementById("bgShare").value || "0.5"),
+      bannerPos: document.getElementById("bannerPos").value,
+      bannerScale: parseInt(document.getElementById("bannerScale").value || "65", 10),
+      clipLen: parseInt(document.getElementById("clipLen").value || "30", 10),
+      clipCount: parseInt(document.getElementById("clipCount").value || "5", 10),
+      quality: document.getElementById("quality").value,
+      momentMode: document.getElementById("momentMode").value
+    };
+    await fetch("/api/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async function pollState() {
+    try {
+      const r = await fetch("/api/state");
+      const s = await r.json();
+      document.getElementById("statusPill").innerText = s.status;
+      document.getElementById("pctText").innerText = s.pct + "%";
+      document.getElementById("pctSub").innerText = s.sub;
+      for (const k of ["st_dl", "st_snd", "st_find", "st_cut"]) {
+        const el = document.getElementById(k);
+        el.classList.remove("done", "active");
+        if (s.steps[k]) el.classList.add(s.steps[k]);
+      }
+      if (s.logs && s.logs.length) {
+        document.getElementById("logBox").innerHTML = s.logs.join("<br>");
+      }
+    } catch (e) {}
+  }
+
+  window.addEventListener("DOMContentLoaded", async () => {
+    updatePreview();
+    const r = await fetch("/api/state");
+    const s = await r.json();
+    if (s.outFolder && !document.getElementById("outFolder").value) {
+      document.getElementById("outFolder").value = s.outFolder;
+    }
+    setInterval(pollState, 600);
+  });
+</script>
+</body>
+</html>
+"""
+
+
+class AppState:
+    def __init__(self, tk_root):
+        self.tk_root = tk_root
+        self.status = "Готово к запуску"
+        self.pct = 0
+        self.sub = "Ожидание запуска"
+        self.steps = {"st_dl": "", "st_snd": "", "st_find": "", "st_cut": ""}
+        self.logs = []
+        self.out_folder = os.path.join(os.path.expanduser("~"), "Desktop", "VerticalClips_Studio")
+        self.running = False
+
+    def log(self, msg):
+        self.logs.append(str(msg))
+
+    def to_dict(self):
+        return {
+            "status": self.status,
+            "pct": self.pct,
+            "sub": self.sub,
+            "steps": self.steps,
+            "logs": self.logs[-120:],
+            "outFolder": self.out_folder,
+        }
+
+
+def run_cut_job(state: AppState, cfg: dict):
+    if state.running:
+        return
+    state.running = True
+    try:
+        state.status = "В работе"
+        state.steps = {"st_dl": "active", "st_snd": "", "st_find": "", "st_cut": ""}
+        state.pct = 10
+        state.sub = "Подготовка источника..."
+
+        src = cfg.get("videoSrc", "")
+        bg_dir = cfg.get("bgFolder", "")
+        out_dir = cfg.get("outFolder", "") or state.out_folder
+        banner = cfg.get("bannerPath", "")
+
+        if not src:
+            state.log("[Ошибка] Укажи ссылку или путь к видео.")
+            return
+        if not bg_dir or not os.path.isdir(bg_dir):
+            state.log("[Ошибка] Выбери папку с нижними фоновыми видео.")
+            return
+
+        bgs = (
+            glob.glob(os.path.join(bg_dir, "*.mp4"))
+            + glob.glob(os.path.join(bg_dir, "*.mov"))
+            + glob.glob(os.path.join(bg_dir, "*.mkv"))
         )
-        style.map(
-            "Studio.TCombobox",
-            fieldbackground=[("readonly", self.BG_INPUT)],
-            selectbackground=[("readonly", self.ACCENT)],
-            selectforeground=[("readonly", "#FFFFFF")]
-        )
+        if not bgs:
+            state.log("[Ошибка] В папке фонов нет видеофайлов.")
+            return
 
-    def set_fullscreen(self, state):
-        self.is_fullscreen = state
-        self.root.attributes("-fullscreen", self.is_fullscreen)
-        if not self.is_fullscreen:
-            self.root.geometry("1280x800")
+        ff, fp = get_ffmpeg_paths()
+        if not ff or not fp:
+            state.log("[Ошибка] Не найден ffmpeg.exe / ffprobe.exe.")
+            return
 
-    def toggle_fullscreen(self, event=None):
-        self.set_fullscreen(not self.is_fullscreen)
+        media_ref = src
+        if not os.path.exists(src) and (src.startswith("http://") or src.startswith("https://")):
+            ytdlp = shutil.which("yt-dlp")
+            if ytdlp:
+                state.log("Получаю поток через yt-dlp...")
+                res = subprocess.run([ytdlp, "-g", "-f", "best[ext=mp4]/best", src], capture_output=True, text=True, timeout=30)
+                if res.returncode == 0 and res.stdout.strip():
+                    media_ref = res.stdout.strip().splitlines()[0]
 
-    def _build_layout(self):
-        header = tk.Frame(self.root, bg=self.BG_CARD, height=64, highlightbackground=self.BORDER, highlightthickness=1)
-        header.pack(fill="x", padx=16, pady=(14, 10))
-        header.pack_propagate(False)
+        state.steps["st_dl"] = "done"
+        state.steps["st_snd"] = "active"
+        state.pct = 25
+        state.sub = "Анализ звука..."
 
-        brand_left = tk.Frame(header, bg=self.BG_CARD)
-        brand_left.pack(side="left", padx=18)
+        clip_len = max(5, int(cfg.get("clipLen", 30)))
+        clip_count = max(1, int(cfg.get("clipCount", 5)))
 
-        tk.Label(
-            brand_left, text="CLIPFORGE", bg=self.BG_CARD, fg="#A78BFA",
-            font=("Segoe UI", 16, "bold")
-        ).pack(side="left")
-        tk.Label(
-            brand_left, text=" STUDIO 9:16", bg=self.BG_CARD, fg=self.TEXT_MAIN,
-            font=("Segoe UI", 16, "bold")
-        ).pack(side="left")
-        tk.Label(
-            brand_left, text="   AUTO-CUTTER & BANNER ENGINE", bg=self.BG_CARD, fg=self.TEXT_MUTED,
-            font=("Segoe UI", 9, "bold")
-        ).pack(side="left", pady=(4, 0))
+        state.steps["st_snd"] = "done"
+        state.steps["st_find"] = "active"
+        state.pct = 40
+        state.sub = "Поиск моментов..."
 
-        header_right = tk.Frame(header, bg=self.BG_CARD)
-        header_right.pack(side="right", padx=18)
-
-        self.status_badge = tk.Label(
-            header_right, textvariable=self.status_text, bg="#1E293B", fg="#34D399",
-            font=("Segoe UI", 9, "bold"), padx=12, pady=5
-        )
-        self.status_badge.pack(side="left", padx=(0, 10))
-
-        tk.Button(
-            header_right, text="⛶ Весь экран (F11)", bg=self.BG_CARD_ALT, fg=self.TEXT_MAIN,
-            activebackground=self.ACCENT, activeforeground="#FFFFFF", relief="flat",
-            font=("Segoe UI", 9, "bold"), padx=12, pady=6, cursor="hand2",
-            command=self.toggle_fullscreen
-        ).pack(side="left", padx=(0, 8))
-
-        tk.Button(
-            header_right, text="✕ Выход", bg="#2A1420", fg="#FDA4AF",
-            activebackground="#BE123C", activeforeground="#FFFFFF", relief="flat",
-            font=("Segoe UI", 9, "bold"), padx=12, pady=6, cursor="hand2",
-            command=self.root.destroy
-        ).pack(side="left")
-
-        body = tk.Frame(self.root, bg=self.BG_MAIN)
-        body.pack(fill="both", expand=True, padx=16, pady=(0, 14))
-        body.columnconfigure(0, weight=3)
-        body.columnconfigure(1, weight=2)
-        body.rowconfigure(0, weight=1)
-
-        left_col = tk.Frame(body, bg=self.BG_MAIN)
-        left_col.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
-
-        right_col = tk.Frame(body, bg=self.BG_MAIN)
-        right_col.grid(row=0, column=1, sticky="nsew", padx=(10, 0))
-
-        card_files = self._make_card(left_col, "01 / ИСХОДНИКИ И ПАПКИ")
-        card_files.pack(fill="x", pady=(0, 10))
-
-        self._add_path_row(card_files, "Исходное видео", self.video_path, self.pick_video, "Файл")
-        self._add_path_row(card_files, "Папка фонов (.mp4)", self.bg_folder, self.pick_bg_folder, "Папка")
-        self._add_path_row(card_files, "Папка вывода", self.out_folder, self.pick_out_folder, "Папка")
-
-        bnr_row = tk.Frame(card_files, bg=self.BG_CARD)
-        bnr_row.pack(fill="x", padx=14, pady=(4, 12))
-
-        tk.Label(
-            bnr_row, text="Баннеры (.png)", bg=self.BG_CARD, fg=self.TEXT_MUTED,
-            font=("Segoe UI", 10, "bold"), width=18, anchor="w"
-        ).pack(side="left")
-
-        self.banner_count_lbl = tk.Label(
-            bnr_row, text="Не выбраны (можно добавить 1 или несколько PNG)",
-            bg=self.BG_INPUT, fg=self.TEXT_MAIN, font=("Segoe UI", 9),
-            anchor="w", padx=10, pady=7
-        )
-        self.banner_count_lbl.pack(side="left", fill="x", expand=True, padx=(0, 8))
-
-        tk.Button(
-            bnr_row, text="+ Баннеры", bg=self.ACCENT, fg="#FFFFFF",
-            activebackground=self.ACCENT_HOVER, activeforeground="#FFFFFF", relief="flat",
-            font=("Segoe UI", 9, "bold"), padx=12, pady=6, cursor="hand2",
-            command=self.add_banners
-        ).pack(side="left", padx=(0, 6))
-
-        tk.Button(
-            bnr_row, text="Очистить", bg=self.BG_CARD_ALT, fg=self.TEXT_MUTED,
-            activebackground="#334155", activeforeground="#FFFFFF", relief="flat",
-            font=("Segoe UI", 9, "bold"), padx=10, pady=6, cursor="hand2",
-            command=self.clear_banners
-        ).pack(side="left")
-
-        card_cfg = self._make_card(left_col, "02 / ПАРАМЕТРЫ НАРЕЗКИ, БАННЕРА И РЕНДЕРА")
-        card_cfg.pack(fill="both", expand=True, pady=(0, 10))
-
-        grid_opts = tk.Frame(card_cfg, bg=self.BG_CARD)
-        grid_opts.pack(fill="x", padx=14, pady=8)
-        for c in range(4):
-            grid_opts.columnconfigure(c, weight=1)
-
-        self._add_spin_box(grid_opts, "Длина клипа (сек)", self.clip_len, 10, 120, 0, 0)
-        self._add_spin_box(grid_opts, "Кол-во клипов", self.clip_count, 1, 25, 0, 1)
-        self._add_spin_box(grid_opts, "Размер баннера (%)", self.banner_scale_pct, 25, 95, 0, 2, on_change=self._update_preview)
-        self._add_spin_box(grid_opts, "Прозрачность (0.2-1.0)", self.banner_alpha, 0.2, 1.0, 0, 3, step=0.1, is_float=True)
-
-        self._add_combo_box(
-            grid_opts, "Поиск моментов", self.moment_mode,
-            ["По громкости (хиты)", "Равномерно по видео"], 1, 0
-        )
-        self._add_combo_box(
-            grid_opts, "Позиция баннера", self.banner_pos,
-            ["Центр стыка", "Верх", "Низ", "Верхний угол", "Нижний угол"], 1, 1,
-            on_change=self._update_preview
-        )
-        self._add_combo_box(
-            grid_opts, "Режим баннеров", self.banner_cycle,
-            ["Случайный баннер", "По очереди"], 1, 2
-        )
-        self._add_combo_box(
-            grid_opts, "Качество / скорость", self.render_preset,
-            ["Быстро", "Баланс (быстро + чётко)", "Чётко (медленнее)"], 1, 3
-        )
-
-        bottom_bar = tk.Frame(card_cfg, bg=self.BG_CARD)
-        bottom_bar.pack(fill="x", padx=14, pady=(10, 14))
-
-        tk.Checkbutton(
-            bottom_bar, text="Заглушить звук нижнего фона (рекомендуется)",
-            variable=self.mute_bg, bg=self.BG_CARD, fg=self.TEXT_MAIN,
-            selectcolor=self.BG_INPUT, activebackground=self.BG_CARD,
-            activeforeground="#FFFFFF", font=("Segoe UI", 10)
-        ).pack(side="left")
-
-        self.start_btn = tk.Button(
-            bottom_bar, text="▶  ЗАПУСТИТЬ СБОРКУ 9:16",
-            bg=self.SUCCESS, fg="#FFFFFF", activebackground=self.SUCCESS_HOVER,
-            activeforeground="#FFFFFF", relief="flat", font=("Segoe UI", 11, "bold"),
-            padx=24, pady=12, cursor="hand2", command=self.start_processing
-        )
-        self.start_btn.pack(side="right")
-
-        preview_card = self._make_card(right_col, "03 / ПРЕВЬЮ КАДРА 9:16 & ПУЛЬС РЕНДЕРА")
-        preview_card.pack(fill="x", pady=(0, 10))
-
-        top_right_inner = tk.Frame(preview_card, bg=self.BG_CARD)
-        top_right_inner.pack(fill="x", padx=14, pady=10)
-
-        self.preview_canvas = tk.Canvas(
-            top_right_inner, width=162, height=288, bg="#05080F",
-            highlightbackground="#334155", highlightthickness=2
-        )
-        self.preview_canvas.pack(side="left", padx=(0, 14))
-
-        wave_panel = tk.Frame(top_right_inner, bg=self.BG_CARD)
-        wave_panel.pack(side="left", fill="both", expand=True)
-
-        tk.Label(
-            wave_panel, text="АКТИВНОСТЬ ДВИЖКА", bg=self.BG_CARD, fg=self.TEXT_MUTED,
-            font=("Segoe UI", 9, "bold"), anchor="w"
-        ).pack(fill="x")
-
-        self.wave_canvas = tk.Canvas(
-            wave_panel, height=130, bg=self.BG_INPUT,
-            highlightbackground=self.BORDER, highlightthickness=1
-        )
-        self.wave_canvas.pack(fill="x", pady=(6, 12))
-
-        self.prog_label = tk.Label(
-            wave_panel, text="Прогресс: 0%", bg=self.BG_CARD, fg=self.TEXT_MAIN,
-            font=("Segoe UI", 10, "bold"), anchor="w"
-        )
-        self.prog_label.pack(fill="x")
-
-        self.prog_canvas = tk.Canvas(
-            wave_panel, height=18, bg=self.BG_INPUT,
-            highlightbackground=self.BORDER, highlightthickness=1
-        )
-        self.prog_canvas.pack(fill="x", pady=(6, 10))
-
-        tk.Label(
-            wave_panel,
-            text="Совет: нажми F11 для переключения\nполноэкранного режима.",
-            bg=self.BG_CARD, fg=self.TEXT_MUTED, font=("Segoe UI", 9),
-            justify="left", anchor="w"
-        ).pack(fill="x", pady=(6, 0))
-
-        log_card = self._make_card(right_col, "04 / КОНСОЛЬ ВЫПОЛНЕНИЯ")
-        log_card.pack(fill="both", expand=True)
-
-        self.log_box = tk.Text(
-            log_card, bg="#060911", fg="#E2E8F0", insertbackground="#FFFFFF",
-            relief="flat", font=("Consolas", 9), state="disabled", padx=10, pady=8
-        )
-        self.log_box.pack(fill="both", expand=True, padx=12, pady=(6, 12))
-
-    def _make_card(self, parent, title):
-        frame = tk.Frame(
-            parent, bg=self.BG_CARD, highlightbackground=self.BORDER, highlightthickness=1
-        )
-        tk.Label(
-            frame, text=title, bg=self.BG_CARD, fg="#A78BFA",
-            font=("Segoe UI", 9, "bold"), anchor="w"
-        ).pack(fill="x", padx=14, pady=(10, 4))
-        return frame
-
-    def _add_path_row(self, parent, label, var, cmd, btn_text):
-        row = tk.Frame(parent, bg=self.BG_CARD)
-        row.pack(fill="x", padx=14, pady=4)
-        tk.Label(
-            row, text=label, bg=self.BG_CARD, fg=self.TEXT_MUTED,
-            font=("Segoe UI", 10, "bold"), width=18, anchor="w"
-        ).pack(side="left")
-        tk.Entry(
-            row, textvariable=var, bg=self.BG_INPUT, fg=self.TEXT_MAIN,
-            insertbackground="#FFFFFF", relief="flat", font=("Segoe UI", 9)
-        ).pack(side="left", fill="x", expand=True, padx=(0, 8), ipady=6)
-        tk.Button(
-            row, text=btn_text, bg=self.BG_CARD_ALT, fg=self.TEXT_MAIN,
-            activebackground=self.ACCENT, activeforeground="#FFFFFF", relief="flat",
-            font=("Segoe UI", 9, "bold"), padx=14, pady=6, cursor="hand2", command=cmd
-        ).pack(side="right")
-
-    def _add_spin_box(self, parent, label, var, min_v, max_v, r, c, step=1, is_float=False, on_change=None):
-        box = tk.Frame(parent, bg=self.BG_CARD)
-        box.grid(row=r, column=c, sticky="ew", padx=5, pady=5)
-        tk.Label(box, text=label, bg=self.BG_CARD, fg=self.TEXT_MUTED, font=("Segoe UI", 8, "bold"), anchor="w").pack(fill="x")
-        sp = tk.Spinbox(
-            box, from_=min_v, to=max_v, increment=step, textvariable=var,
-            bg=self.BG_INPUT, fg=self.TEXT_MAIN, buttonbackground=self.BG_CARD_ALT,
-            relief="flat", font=("Segoe UI", 10, "bold"), width=10,
-            command=on_change if on_change else None
-        )
-        sp.pack(fill="x", pady=(4, 0), ipady=4)
-
-    def _add_combo_box(self, parent, label, var, values, r, c, on_change=None):
-        box = tk.Frame(parent, bg=self.BG_CARD)
-        box.grid(row=r, column=c, sticky="ew", padx=5, pady=5)
-        tk.Label(box, text=label, bg=self.BG_CARD, fg=self.TEXT_MUTED, font=("Segoe UI", 8, "bold"), anchor="w").pack(fill="x")
-        cb = ttk.Combobox(
-            box, textvariable=var, values=values, state="readonly", style="Studio.TCombobox"
-        )
-        cb.pack(fill="x", pady=(4, 0))
-        if on_change:
-            cb.bind("<<ComboboxSelected>>", lambda e: on_change())
-
-    def _update_preview(self):
-        c = self.preview_canvas
-        c.delete("all")
-        w, h = 162, 288
-        half_h = h // 2
-
-        c.create_rectangle(0, 0, w, half_h, fill="#1E293B", outline="")
-        c.create_text(w // 2, half_h // 2, text="ВЕРХ: ВИДЕО\n(1080x960)", fill="#E2E8F0", font=("Segoe UI", 9, "bold"))
-
-        c.create_rectangle(0, half_h, w, h, fill="#0F172A", outline="")
-        c.create_text(w // 2, half_h + half_h // 2, text="НИЗ: ФОН\n(1080x960)", fill="#94A3B8", font=("Segoe UI", 9, "bold"))
-
-        c.create_line(0, half_h, w, half_h, fill="#7C3AED", width=2)
-
-        scale = max(0.25, min(0.95, self.banner_scale_pct.get() / 100.0))
-        bw = int(w * scale)
-        bh = 28
-        pos = self.banner_pos.get()
-
-        if pos == "Верх":
-            bx = (w - bw) // 2
-            by = 14
-        elif pos == "Низ":
-            bx = (w - bw) // 2
-            by = h - bh - 18
-        elif pos == "Верхний угол":
-            bx = 10
-            by = 14
-        elif pos == "Нижний угол":
-            bx = 10
-            by = h - bh - 18
+        if cfg.get("momentMode") == "even":
+            dur = get_duration(media_ref, fp)
+            if dur <= clip_len or clip_count <= 1:
+                moments = [0.0]
+            else:
+                step = (dur - clip_len) / (clip_count - 1)
+                moments = [round(i * step, 2) for i in range(clip_count)]
         else:
-            bx = (w - bw) // 2
-            by = half_h - bh // 2
+            moments = find_moments_energy(media_ref, ff, fp, clip_len=clip_len, top_n=clip_count)
 
-        label_bnr = f"БАННЕР ({len(self.banners_list)})" if self.banners_list else "БАННЕР"
-        c.create_rectangle(bx, by, bx + bw, by + bh, fill="#7C3AED", outline="#DDD6FE", width=1)
-        c.create_text(bx + bw // 2, by + bh // 2, text=label_bnr, fill="#FFFFFF", font=("Segoe UI", 8, "bold"))
+        state.steps["st_find"] = "done"
+        state.steps["st_cut"] = "active"
+        state.log(f"Найдено моментов: {len(moments)} -> {[int(m) for m in moments]}")
 
-    def _animate_loop(self):
-        self.anim_phase += 0.14 if self.is_running else 0.04
+        os.makedirs(out_dir, exist_ok=True)
+        q = cfg.get("quality", "1080_high")
+        if q == "720_fast":
+            out_w, out_h, crf, preset = 720, 1280, "24", "veryfast"
+        elif q == "1080_fast":
+            out_w, out_h, crf, preset = 1080, 1920, "22", "veryfast"
+        else:
+            out_w, out_h, crf, preset = 1080, 1920, "19", "fast"
 
-        wc = self.wave_canvas
-        wc.delete("all")
-        ww = max(200, wc.winfo_width())
-        wh = max(80, wc.winfo_height())
-        mid_y = wh // 2
+        share = max(0.25, min(0.75, float(cfg.get("bgShare", 0.5))))
+        bot_h = int(out_h * share)
+        bot_h -= bot_h % 2
+        top_h = out_h - bot_h
 
-        amp = 36 if self.is_running else 9
-        color_wave = "#10B981" if self.is_running else "#6366F1"
+        total = len(moments)
+        for idx, start_sec in enumerate(moments, 1):
+            bg = random.choice(bgs)
+            bg_dur = get_duration(bg, fp)
+            bg_start = random.uniform(0, max(0.0, bg_dur - clip_len - 1)) if bg_dur > clip_len + 1 else 0.0
+            out_file = os.path.join(out_dir, f"clip_{idx:02d}.mp4")
 
-        points = []
-        for x in range(0, ww, 6):
-            freq = 0.045 if self.is_running else 0.025
-            y = mid_y + math.sin(x * freq + self.anim_phase) * amp * math.cos(x * 0.012 - self.anim_phase * 0.5)
-            points.extend([x, y])
+            state.log(f"[{idx}/{total}] Сборка {os.path.basename(out_file)}...")
 
-        if len(points) >= 4:
-            wc.create_line(points, fill=color_wave, width=2.5, smooth=True)
+            fc = (
+                f"[0:v]scale={out_w}:{top_h}:force_original_aspect_ratio=increase,crop={out_w}:{top_h}[top];"
+                f"[1:v]scale={out_w}:{bot_h}:force_original_aspect_ratio=increase,crop={out_w}:{bot_h}[bot];"
+                f"[top][bot]vstack=inputs=2[base]"
+            )
+            cmd = [
+                ff, "-y",
+                "-ss", str(start_sec), "-t", str(clip_len), "-i", media_ref,
+                "-ss", str(bg_start), "-t", str(clip_len), "-i", bg
+            ]
 
-        pc = self.prog_canvas
-        pc.delete("all")
-        pw = max(100, pc.winfo_width())
-        ph = max(12, pc.winfo_height())
-        fill_w = int(pw * max(0.0, min(1.0, self.progress_val)))
-        if fill_w > 0:
-            pc.create_rectangle(0, 0, fill_w, ph, fill="#7C3AED", outline="")
-        self.prog_label.config(text=f"Прогресс: {int(self.progress_val * 100)}%")
+            if banner and os.path.exists(banner):
+                bw = int(out_w * max(0.25, min(0.95, int(cfg.get("bannerScale", 65)) / 100.0)))
+                pos = cfg.get("bannerPos", "center")
+                if pos == "top":
+                    y_expr = "110"
+                elif pos == "bottom":
+                    y_expr = "H-h-160"
+                else:
+                    y_expr = f"{top_h}-h/2"
+                cmd.extend(["-i", banner])
+                fc += f";[2:v]scale={bw}:-1[bnr];[base][bnr]overlay=(W-w)/2:{y_expr}[outv]"
+                vmap = "[outv]"
+            else:
+                vmap = "[base]"
 
-        self.root.after(40, self._animate_loop)
+            cmd.extend([
+                "-filter_complex", fc,
+                "-map", vmap,
+                "-map", "0:a?",
+                "-c:v", "libx264", "-preset", preset, "-crf", crf,
+                "-c:a", "aac", "-b:a", "192k",
+                "-shortest",
+                out_file
+            ])
+            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            state.pct = 40 + int((idx / total) * 60)
+            state.sub = f"Готово {idx} из {total}"
 
-    def log(self, text):
-        self.log_box.config(state="normal")
-        self.log_box.insert("end", text + "\n")
-        self.log_box.see("end")
-        self.log_box.config(state="disabled")
+        state.steps["st_cut"] = "done"
+        state.pct = 100
+        state.sub = "Все ролики собраны!"
+        state.status = "Готово"
+        state.log(f"ГОТОВО! Сохранено в: {out_dir}")
+    except Exception as e:
+        state.log(f"[Ошибка] {e}")
+    finally:
+        state.running = False
 
-    def pick_video(self):
-        p = filedialog.askopenfilename(filetypes=[("Video files", "*.mp4 *.mov *.mkv *.avi *.webm")])
-        if p:
-            self.video_path.set(p)
 
-    def pick_bg_folder(self):
-        p = filedialog.askdirectory()
-        if p:
-            self.bg_folder.set(p)
-
-    def pick_out_folder(self):
-        p = filedialog.askdirectory()
-        if p:
-            self.out_folder.set(p)
-
-    def add_banners(self):
-        files = filedialog.askopenfilenames(filetypes=[("Images", "*.png *.jpg *.jpeg *.webp")])
-        if files:
-            for f in files:
-                if f not in self.banners_list:
-                    self.banners_list.append(f)
-            self.banner_count_lbl.config(text=f"Выбрано баннеров: {len(self.banners_list)} шт.")
-            self._update_preview()
-
-    def clear_banners(self):
-        self.banners_list.clear()
-        self.banner_count_lbl.config(text="Не выбраны (можно добавить 1 или несколько PNG)")
-        self._update_preview()
-
-    def _banner_overlay_expr(self):
-        pos = self.banner_pos.get()
-        if pos == "Верх":
-            return "(W-w)/2:110"
-        if pos == "Низ":
-            return "(W-w)/2:H-h-170"
-        if pos == "Верхний угол":
-            return "45:110"
-        if pos == "Нижний угол":
-            return "45:H-h-170"
-        return "(W-w)/2:(H-h)/2"
-
-    def _preset_args(self):
-        mode = self.render_preset.get()
-        if mode.startswith("Быстро"):
-            return ["-preset", "ultrafast", "-crf", "25"]
-        if mode.startswith("Чётко"):
-            return ["-preset", "medium", "-crf", "19"]
-        return ["-preset", "veryfast", "-crf", "22"]
-
-    def start_processing(self):
-        if self.is_running:
-            return
-        if not self.video_path.get() or not os.path.exists(self.video_path.get()):
-            messagebox.showerror("Ошибка", "Выбери исходное видео!")
-            return
-        if not self.bg_folder.get() or not os.path.isdir(self.bg_folder.get()):
-            messagebox.showerror("Ошибка", "Выбери папку с нижними фоновыми видео!")
+def make_handler(state: AppState):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
             return
 
-        bg_videos = (
-            glob.glob(os.path.join(self.bg_folder.get(), "*.mp4"))
-            + glob.glob(os.path.join(self.bg_folder.get(), "*.mov"))
-            + glob.glob(os.path.join(self.bg_folder.get(), "*.mkv"))
-        )
-        if not bg_videos:
-            messagebox.showerror("Ошибка", "В папке фонов нет видеофайлов (.mp4 / .mov / .mkv)!")
-            return
+        def _send_json(self, obj, code=200):
+            body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
 
-        self.is_running = True
-        self.progress_val = 0.0
-        self.status_text.set("РЕНДЕР В ПРОЦЕССЕ")
-        self.status_badge.config(bg="#2E1065", fg="#C4B5FD")
-        self.start_btn.config(state="disabled", text="⏳ ИДЁТ СБОРКА...")
-        threading.Thread(target=self.run_pipeline, args=(bg_videos,), daemon=True).start()
-
-    def run_pipeline(self, bg_videos):
-        try:
-            ffmpeg_bin, ffprobe_bin = get_ffmpeg_paths()
-            if not ffmpeg_bin or not ffprobe_bin:
-                self.log("[ОШИБКА] Не найден ffmpeg.exe или ffprobe.exe!")
+        def do_GET(self):
+            parsed = urlparse(self.path)
+            if parsed.path == "/api/state":
+                self._send_json(state.to_dict())
+                return
+            if parsed.path == "/api/pick":
+                qs = dict(q.split("=", 1) for q in parsed.query.split("&") if "=" in q)
+                kind = qs.get("kind", "video")
+                chosen = ""
+                if kind == "video":
+                    chosen = filedialog.askopenfilename(parent=state.tk_root, filetypes=[("Video", "*.mp4 *.mov *.mkv *.avi *.webm")]) or ""
+                elif kind == "banner":
+                    chosen = filedialog.askopenfilename(parent=state.tk_root, filetypes=[("Images", "*.png *.jpg *.jpeg *.webp")]) or ""
+                elif kind in ("bg", "out"):
+                    chosen = filedialog.askdirectory(parent=state.tk_root) or ""
+                self._send_json({"path": chosen})
                 return
 
-            os.makedirs(self.out_folder.get(), exist_ok=True)
-            src = self.video_path.get()
-            clip_len = max(5, int(self.clip_len.get()))
-            top_n = max(1, int(self.clip_count.get()))
+            html = HTML_PAGE.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(html)))
+            self.end_headers()
+            self.wfile.write(html)
 
-            if self.moment_mode.get().startswith("По громкости"):
-                self.log("Анализирую громкость и динамику звука...")
-                moments = find_moments_by_energy(src, ffmpeg_bin, ffprobe_bin, clip_len=clip_len, top_n=top_n)
-            else:
-                self.log("Распределяю отрезки равномерно по длине видео...")
-                moments = find_moments_evenly(src, ffprobe_bin, clip_len=clip_len, top_n=top_n)
+        def do_POST(self):
+            parsed = urlparse(self.path)
+            if parsed.path == "/api/start":
+                length = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
+                cfg = json.loads(raw or "{}")
+                threading.Thread(target=run_cut_job, args=(state, cfg), daemon=True).start()
+                self._send_json({"ok": True})
+                return
+            self._send_json({"ok": False}, code=404)
 
-            self.log(f"Отрезки (сек): {[int(m) for m in moments]}")
-            total = len(moments)
+    return Handler
 
-            for idx, start_sec in enumerate(moments, 1):
-                bg = random.choice(bg_videos)
-                bg_dur = get_duration(bg, ffprobe_bin)
-                bg_start = random.uniform(0, max(0.0, bg_dur - clip_len - 1)) if bg_dur > clip_len + 1 else 0.0
 
-                banner_file = None
-                if self.banners_list:
-                    if self.banner_cycle.get() == "По очереди":
-                        banner_file = self.banners_list[(idx - 1) % len(self.banners_list)]
-                    else:
-                        banner_file = random.choice(self.banners_list)
+def main():
+    tk_root = tk.Tk()
+    tk_root.withdraw()
+    state = AppState(tk_root)
 
-                out_file = os.path.join(self.out_folder.get(), f"clipforge_{idx:02d}.mp4")
-                self.log(f"[{idx}/{total}] Рендерю {os.path.basename(out_file)} -> фон: {os.path.basename(bg)}")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(state))
+    port = server.server_address[1]
+    url = f"http://127.0.0.1:{port}"
 
-                filter_complex = (
-                    "[0:v]scale=1080:960:force_original_aspect_ratio=increase,crop=1080:960[top];"
-                    "[1:v]scale=1080:960:force_original_aspect_ratio=increase,crop=1080:960[bot];"
-                    "[top][bot]vstack=inputs=2[base]"
-                )
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    webbrowser.open(url)
+    state.log(f"Интерфейс открыт: {url}")
 
-                cmd = [
-                    ffmpeg_bin, "-y",
-                    "-ss", str(start_sec), "-t", str(clip_len), "-i", src,
-                    "-ss", str(bg_start), "-t", str(clip_len), "-i", bg
-                ]
-
-                if banner_file and os.path.exists(banner_file):
-                    bnr_w = int(1080 * max(0.25, min(0.95, self.banner_scale_pct.get() / 100.0)))
-                    alpha = max(0.2, min(1.0, float(self.banner_alpha.get())))
-                    cmd.extend(["-i", banner_file])
-                    overlay_xy = self._banner_overlay_expr()
-                    filter_complex += (
-                        f";[2:v]scale={bnr_w}:-1,format=rgba,colorchannelmixer=aa={alpha:.2f}[bnr];"
-                        f"[base][bnr]overlay={overlay_xy}[outv]"
-                    )
-                    map_v = "[outv]"
-                else:
-                    map_v = "[base]"
-
-                cmd.extend([
-                    "-filter_complex", filter_complex,
-                    "-map", map_v,
-                    "-map", "0:a?",
-                    "-c:v", "libx264", *self._preset_args(),
-                    "-c:a", "aac", "-b:a", "128k",
-                    "-shortest",
-                    out_file
-                ])
-
-                subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                self.progress_val = idx / total
-
-            self.status_text.set("ГОТОВО")
-            self.status_badge.config(bg="#064E3B", fg="#34D399")
-            self.log(f"ГОТОВО! Файлы сохранены в: {self.out_folder.get()}")
-            messagebox.showinfo("Готово", f"Все клипы собраны!\nПапка:\n{self.out_folder.get()}")
-        except Exception as e:
-            self.status_text.set("ОШИБКА")
-            self.status_badge.config(bg="#4C0519", fg="#FDA4AF")
-            self.log(f"[ОШИБКА] {e}")
-        finally:
-            self.is_running = False
-            self.start_btn.config(state="normal", text="▶  ЗАПУСТИТЬ СБОРКУ 9:16")
+    # Держим процесс активным, пока открыто окно управления
+    ctrl = tk.Toplevel(tk_root)
+    ctrl.title("STUDIO // Сервер активен")
+    ctrl.geometry("360x140")
+    ctrl.configure(bg="#101420")
+    tk.Label(ctrl, text="STUDIO запущена", bg="#101420", fg="#f8fafc", font=("Segoe UI", 12, "bold")).pack(pady=(16, 4))
+    tk.Label(ctrl, text=url, bg="#101420", fg="#94a3b8", font=("Segoe UI", 9)).pack()
+    tk.Button(
+        ctrl, text="Открыть интерфейс снова", bg="#7c5cff", fg="#ffffff",
+        relief="flat", padx=14, pady=6, cursor="hand2", command=lambda: webbrowser.open(url)
+    ).pack(pady=12)
+    ctrl.protocol("WM_DELETE_WINDOW", lambda: (server.shutdown(), tk_root.destroy()))
+    tk_root.mainloop()
 
 
 if __name__ == "__main__":
-    root = tk.Tk()
-    app = NeonStudioApp(root)
-    root.mainloop()
+    main()
