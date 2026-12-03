@@ -1,5 +1,35 @@
 import os
 import sys
+
+
+def _fix_tkinter_env():
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    search_roots = [
+        base,
+        os.path.join(base, "_internal"),
+        os.path.join(base, "_tcl_data"),
+        os.path.join(base, "lib"),
+    ]
+    for root_dir in search_roots:
+        if not os.path.isdir(root_dir):
+            continue
+        try:
+            entries = os.listdir(root_dir)
+        except OSError:
+            continue
+        for name in entries:
+            full = os.path.join(root_dir, name)
+            if not os.path.isdir(full):
+                continue
+            low = name.lower()
+            if low.startswith("tcl") and os.path.exists(os.path.join(full, "init.tcl")):
+                os.environ.setdefault("TCL_LIBRARY", full)
+            if low.startswith("tk") and os.path.exists(os.path.join(full, "tk.tcl")):
+                os.environ.setdefault("TK_LIBRARY", full)
+
+
+_fix_tkinter_env()
+
 import glob
 import math
 import random
@@ -13,11 +43,19 @@ import numpy as np
 
 def get_ffmpeg_paths():
     base_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
-    local_ffmpeg = os.path.join(base_dir, "ffmpeg.exe")
-    local_ffprobe = os.path.join(base_dir, "ffprobe.exe")
+    candidates_ffmpeg = [
+        os.path.join(base_dir, "ffmpeg.exe"),
+        os.path.join(base_dir, "_internal", "ffmpeg.exe"),
+        shutil.which("ffmpeg"),
+    ]
+    candidates_ffprobe = [
+        os.path.join(base_dir, "ffprobe.exe"),
+        os.path.join(base_dir, "_internal", "ffprobe.exe"),
+        shutil.which("ffprobe"),
+    ]
 
-    ffmpeg_bin = local_ffmpeg if os.path.exists(local_ffmpeg) else shutil.which("ffmpeg")
-    ffprobe_bin = local_ffprobe if os.path.exists(local_ffprobe) else shutil.which("ffprobe")
+    ffmpeg_bin = next((p for p in candidates_ffmpeg if p and os.path.exists(p)), None)
+    ffprobe_bin = next((p for p in candidates_ffprobe if p and os.path.exists(p)), None)
     return ffmpeg_bin, ffprobe_bin
 
 
@@ -88,7 +126,6 @@ def find_moments_evenly(video_path, ffprobe_bin, clip_len=30, top_n=3):
 
 
 class NeonStudioApp:
-    # Цветовая палитра современной тёмной студии
     BG_MAIN = "#090D16"
     BG_CARD = "#111827"
     BG_CARD_ALT = "#172033"
@@ -106,13 +143,11 @@ class NeonStudioApp:
         self.root.title("CLIPFORGE STUDIO // Вертикальный монтаж 9:16 & Баннеры")
         self.root.configure(bg=self.BG_MAIN)
 
-        # Запускаем на весь экран с возможностью выйти по F11 или кнопке
         self.is_fullscreen = True
         self.root.attributes("-fullscreen", True)
         self.root.bind("<F11>", self.toggle_fullscreen)
         self.root.bind("<Escape>", lambda e: self.set_fullscreen(False))
 
-        # Состояние проекта
         self.video_path = tk.StringVar()
         self.bg_folder = tk.StringVar()
         self.out_folder = tk.StringVar(value=os.path.join(os.path.expanduser("~"), "Desktop", "ClipForge_Output"))
@@ -169,7 +204,6 @@ class NeonStudioApp:
         self.set_fullscreen(not self.is_fullscreen)
 
     def _build_layout(self):
-        # Верхняя шапка
         header = tk.Frame(self.root, bg=self.BG_CARD, height=64, highlightbackground=self.BORDER, highlightthickness=1)
         header.pack(fill="x", padx=16, pady=(14, 10))
         header.pack_propagate(False)
@@ -213,7 +247,6 @@ class NeonStudioApp:
             command=self.root.destroy
         ).pack(side="left")
 
-        # Основная двухколоночная сетка: слева настройки, справа живой превью + анимация + лог
         body = tk.Frame(self.root, bg=self.BG_MAIN)
         body.pack(fill="both", expand=True, padx=16, pady=(0, 14))
         body.columnconfigure(0, weight=3)
@@ -226,7 +259,6 @@ class NeonStudioApp:
         right_col = tk.Frame(body, bg=self.BG_MAIN)
         right_col.grid(row=0, column=1, sticky="nsew", padx=(10, 0))
 
-        # --- КАРТОЧКА 1: ИСТОЧНИКИ И ФАЙЛЫ ---
         card_files = self._make_card(left_col, "01 / ИСХОДНИКИ И ПАПКИ")
         card_files.pack(fill="x", pady=(0, 10))
 
@@ -234,7 +266,6 @@ class NeonStudioApp:
         self._add_path_row(card_files, "Папка фонов (.mp4)", self.bg_folder, self.pick_bg_folder, "Папка")
         self._add_path_row(card_files, "Папка вывода", self.out_folder, self.pick_out_folder, "Папка")
 
-        # Баннеры (поддержка списка PNG)
         bnr_row = tk.Frame(card_files, bg=self.BG_CARD)
         bnr_row.pack(fill="x", padx=14, pady=(4, 12))
 
@@ -264,7 +295,6 @@ class NeonStudioApp:
             command=self.clear_banners
         ).pack(side="left")
 
-        # --- КАРТОЧКА 2: НАСТРОЙКИ НАРЕЗКИ И БАННЕРОВ ---
         card_cfg = self._make_card(left_col, "02 / ПАРАМЕТРЫ НАРЕЗКИ, БАННЕРА И РЕНДЕРА")
         card_cfg.pack(fill="both", expand=True, pady=(0, 10))
 
@@ -278,7 +308,6 @@ class NeonStudioApp:
         self._add_spin_box(grid_opts, "Размер баннера (%)", self.banner_scale_pct, 25, 95, 0, 2, on_change=self._update_preview)
         self._add_spin_box(grid_opts, "Прозрачность (0.2-1.0)", self.banner_alpha, 0.2, 1.0, 0, 3, step=0.1, is_float=True)
 
-        # Выпадающие списки
         self._add_combo_box(
             grid_opts, "Поиск моментов", self.moment_mode,
             ["По громкости (хиты)", "Равномерно по видео"], 1, 0
@@ -297,7 +326,6 @@ class NeonStudioApp:
             ["Быстро", "Баланс (быстро + чётко)", "Чётко (медленнее)"], 1, 3
         )
 
-        # Чекбокс звука фона + кнопка запуска
         bottom_bar = tk.Frame(card_cfg, bg=self.BG_CARD)
         bottom_bar.pack(fill="x", padx=14, pady=(10, 14))
 
@@ -316,21 +344,18 @@ class NeonStudioApp:
         )
         self.start_btn.pack(side="right")
 
-        # --- ПРАВАЯ КОЛОНКА: ПРЕВЬЮ 9:16 + АНИМАЦИЯ + ЛОГ ---
         preview_card = self._make_card(right_col, "03 / ПРЕВЬЮ КАДРА 9:16 & ПУЛЬС РЕНДЕРА")
         preview_card.pack(fill="x", pady=(0, 10))
 
         top_right_inner = tk.Frame(preview_card, bg=self.BG_CARD)
         top_right_inner.pack(fill="x", padx=14, pady=10)
 
-        # Вертикальный холст превью 9:16
         self.preview_canvas = tk.Canvas(
             top_right_inner, width=162, height=288, bg="#05080F",
             highlightbackground="#334155", highlightthickness=2
         )
         self.preview_canvas.pack(side="left", padx=(0, 14))
 
-        # Анимированный монитор волны и прогресса
         wave_panel = tk.Frame(top_right_inner, bg=self.BG_CARD)
         wave_panel.pack(side="left", fill="both", expand=True)
 
@@ -364,7 +389,6 @@ class NeonStudioApp:
             justify="left", anchor="w"
         ).pack(fill="x", pady=(6, 0))
 
-        # Лог-консоль
         log_card = self._make_card(right_col, "04 / КОНСОЛЬ ВЫПОЛНЕНИЯ")
         log_card.pack(fill="both", expand=True)
 
@@ -430,17 +454,14 @@ class NeonStudioApp:
         w, h = 162, 288
         half_h = h // 2
 
-        # Верх (основное видео) и низ (фон)
         c.create_rectangle(0, 0, w, half_h, fill="#1E293B", outline="")
         c.create_text(w // 2, half_h // 2, text="ВЕРХ: ВИДЕО\n(1080x960)", fill="#E2E8F0", font=("Segoe UI", 9, "bold"))
 
         c.create_rectangle(0, half_h, w, h, fill="#0F172A", outline="")
         c.create_text(w // 2, half_h + half_h // 2, text="НИЗ: ФОН\n(1080x960)", fill="#94A3B8", font=("Segoe UI", 9, "bold"))
 
-        # Разделительная линия
         c.create_line(0, half_h, w, half_h, fill="#7C3AED", width=2)
 
-        # Прямоугольник баннера по выбранной позиции и размеру
         scale = max(0.25, min(0.95, self.banner_scale_pct.get() / 100.0))
         bw = int(w * scale)
         bh = 28
@@ -458,7 +479,7 @@ class NeonStudioApp:
         elif pos == "Нижний угол":
             bx = 10
             by = h - bh - 18
-        else:  # Центр стыка
+        else:
             bx = (w - bw) // 2
             by = half_h - bh // 2
 
@@ -469,7 +490,6 @@ class NeonStudioApp:
     def _animate_loop(self):
         self.anim_phase += 0.14 if self.is_running else 0.04
 
-        # Анимация волны
         wc = self.wave_canvas
         wc.delete("all")
         ww = max(200, wc.winfo_width())
@@ -488,7 +508,6 @@ class NeonStudioApp:
         if len(points) >= 4:
             wc.create_line(points, fill=color_wave, width=2.5, smooth=True)
 
-        # Анимация прогресс-бара
         pc = self.prog_canvas
         pc.delete("all")
         pw = max(100, pc.winfo_width())
