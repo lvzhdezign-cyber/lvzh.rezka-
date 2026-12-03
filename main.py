@@ -1,8 +1,8 @@
 import os
 import sys
-import json
-import glob
 import re
+import glob
+import json
 import time
 import shutil
 import random
@@ -22,7 +22,7 @@ except Exception:
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
 
 
-def run_hidden(cmd, timeout=None, text=False):
+def run_cmd(cmd, timeout=None, text=False):
     return subprocess.run(
         cmd,
         capture_output=True,
@@ -32,7 +32,7 @@ def run_hidden(cmd, timeout=None, text=False):
     )
 
 
-def get_ffmpeg_paths():
+def get_ffmpeg_tools():
     base_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
     ff_cands = [
         os.path.join(base_dir, "ffmpeg.exe"),
@@ -49,33 +49,30 @@ def get_ffmpeg_paths():
     return ff, fp
 
 
-def extract_youtube_id(url: str):
+def extract_yt_id(url: str):
     if not url:
         return None
-    patterns = [
+    for pat in [
         r"youtu\.be/([A-Za-z0-9_-]{6,})",
-        r"v=([A-Za-z0-9_-]{6,})",
+        r"[?&]v=([A-Za-z0-9_-]{6,})",
         r"shorts/([A-Za-z0-9_-]{6,})",
-    ]
-    for pat in patterns:
+        r"embed/([A-Za-z0-9_-]{6,})",
+    ]:
         m = re.search(pat, url)
         if m:
             return m.group(1)
     return None
 
 
-def download_yt_thumb(video_id: str, out_path: str) -> bool:
-    urls = [
-        f"https://i.ytimg.com/vi/{video_id}/maxresdefault.jpg",
-        f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg",
-    ]
-    for u in urls:
+def download_yt_thumb(video_id: str, out_jpg: str) -> bool:
+    for size in ("maxresdefault.jpg", "sddefault.jpg", "hqdefault.jpg"):
+        url = f"https://i.ytimg.com/vi/{video_id}/{size}"
         try:
-            req = Request(u, headers={"User-Agent": "Mozilla/5.0"})
+            req = Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urlopen(req, timeout=8) as resp:
                 data = resp.read()
-                if len(data) > 2000:
-                    with open(out_path, "wb") as f:
+                if len(data) > 2048:
+                    with open(out_jpg, "wb") as f:
                         f.write(data)
                     return True
         except Exception:
@@ -83,31 +80,31 @@ def download_yt_thumb(video_id: str, out_path: str) -> bool:
     return False
 
 
-def capture_video_frame(src_path: str, out_path: str, ff_bin: str, seek_sec: float = 3.0) -> bool:
-    if not src_path or not ff_bin or not os.path.exists(src_path):
+def grab_frame(src_file: str, out_jpg: str, ff_bin: str, seek_sec: float = 2.0) -> bool:
+    if not src_file or not ff_bin or not os.path.exists(src_file):
         return False
     cmd = [
         ff_bin, "-y",
         "-ss", str(max(0.0, seek_sec)),
-        "-i", src_path,
+        "-i", src_file,
         "-frames:v", "1",
         "-q:v", "3",
-        out_path,
+        out_jpg,
     ]
-    run_hidden(cmd, timeout=20)
-    return os.path.exists(out_path) and os.path.getsize(out_path) > 500
+    run_cmd(cmd, timeout=20)
+    return os.path.exists(out_jpg) and os.path.getsize(out_jpg) > 512
 
 
-def get_duration(video_path: str, ffprobe_bin: str) -> float:
-    if not video_path or not ffprobe_bin or not os.path.exists(video_path):
+def probe_duration(video_file: str, fp_bin: str) -> float:
+    if not video_file or not fp_bin or not os.path.exists(video_file):
         return 0.0
     cmd = [
-        ffprobe_bin, "-v", "error",
+        fp_bin, "-v", "error",
         "-show_entries", "format=duration",
         "-of", "default=noprint_wrappers=1:nokey=1",
-        video_path,
+        video_file,
     ]
-    res = run_hidden(cmd, timeout=20, text=True)
+    res = run_cmd(cmd, timeout=20, text=True)
     try:
         return max(0.0, float((res.stdout or "").strip()))
     except Exception:
@@ -116,34 +113,34 @@ def get_duration(video_path: str, ffprobe_bin: str) -> float:
 
 def find_font_file(font_name: str):
     fonts_dir = r"C:\Windows\Fonts"
-    files = {
-        "Arial": "arial.ttf",
-        "Arial Black": "ariblk.ttf",
+    font_map = {
+        "Comic Sans MS": "comic.ttf",
         "Impact": "impact.ttf",
+        "Arial Black": "ariblk.ttf",
+        "Arial": "arial.ttf",
         "Segoe UI": "segoeui.ttf",
-        "Tahoma": "tahoma.ttf",
-        "Verdana": "verdana.ttf",
         "Trebuchet MS": "trebuc.ttf",
+        "Verdana": "verdana.ttf",
+        "Tahoma": "tahoma.ttf",
         "Georgia": "georgia.ttf",
         "Times New Roman": "times.ttf",
-        "Comic Sans MS": "comic.ttf",
         "Consolas": "consola.ttf",
         "Courier New": "cour.ttf",
     }
     if os.path.isdir(fonts_dir):
-        target = files.get(font_name, "arial.ttf")
-        p = os.path.join(fonts_dir, target)
-        if os.path.exists(p):
-            return p.replace("\\", "/").replace(":", "\\:")
+        target = font_map.get(font_name, "comic.ttf")
+        full = os.path.join(fonts_dir, target)
+        if os.path.exists(full):
+            return full.replace("\\", "/").replace(":", "\\:")
         fallback = os.path.join(fonts_dir, "arial.ttf")
         if os.path.exists(fallback):
             return fallback.replace("\\", "/").replace(":", "\\:")
     return None
 
 
-def escape_drawtext(s: str) -> str:
+def escape_ff_text(text: str) -> str:
     return (
-        s.replace("\\", "\\\\")
+        text.replace("\\", "\\\\")
         .replace(":", "\\:")
         .replace("'", "\\'")
         .replace("[", "\\[")
@@ -151,264 +148,518 @@ def escape_drawtext(s: str) -> str:
     )
 
 
-class CleanShortsApp:
-    BG_PRESETS = {
-        "Тёмный графит": "#0d1017",
-        "Глубокий синий": "#0b162c",
-        "Тёмный фиолет": "#180e29",
-        "Изумрудная ночь": "#091f1a",
-        "Тёплый уголь": "#1c1410",
+class ToonClipperStudio:
+    UI_SKINS = {
+        "Мульт-Неон": {
+            "bg": "#130f26",
+            "card": "#20193d",
+            "accent": "#ff4ecd",
+            "title": "#facc15",
+            "btn": "#352866",
+            "btn_act": "#4a388c",
+            "text": "#fff9ff",
+            "muted": "#bdb2e6",
+        },
+        "Карамель-Поп": {
+            "bg": "#21121d",
+            "card": "#331b2c",
+            "accent": "#fb7185",
+            "title": "#fde047",
+            "btn": "#522945",
+            "btn_act": "#6e375d",
+            "text": "#fff5f7",
+            "muted": "#e5b8c5",
+        },
+        "Кислотный Лайм": {
+            "bg": "#0b1e19",
+            "card": "#133028",
+            "accent": "#22d3ee",
+            "title": "#a3e635",
+            "btn": "#1d4a3e",
+            "btn_act": "#266353",
+            "text": "#f0fdf9",
+            "muted": "#9fd6c6",
+        },
+        "Космо-Аркада": {
+            "bg": "#0c1326",
+            "card": "#15203d",
+            "accent": "#38bdf8",
+            "title": "#f472b6",
+            "btn": "#223463",
+            "btn_act": "#2e4685",
+            "text": "#f0f7ff",
+            "muted": "#a5bee8",
+        },
+    }
+
+    BG_SCENES = {
+        "Шары: Неоновый дождь": ("#120e29", "balls", ["#ff4ecd", "#38bdf8", "#facc15", "#a855f7", "#4ade80"]),
+        "Шары: Конфетти": ("#1e0e22", "balls", ["#fb7185", "#fbbf24", "#34d399", "#60a5fa", "#f472b6"]),
+        "Шары: Кислотные": ("#0b2117", "balls", ["#a3e635", "#22d3ee", "#facc15", "#4ade80", "#38bdf8"]),
+        "Шары: Огненные": ("#24100d", "balls", ["#fb923c", "#ef4444", "#facc15", "#f43f5e", "#fdba74"]),
+        "Шары: Космос": ("#0c1228", "balls", ["#818cf8", "#38bdf8", "#c084fc", "#2dd4bf", "#f472b6"]),
+        "Сабвей: Городской трек": ("#12192e", "subway", ["#f97316", "#38bdf8", "#facc15", "#ef4444"]),
+        "Сабвей: Ночной метрополитен": ("#0d1121", "subway", ["#22d3ee", "#f472b6", "#facc15", "#a855f7"]),
+        "Сабвей: Солнечный экспресс": ("#24190c", "subway", ["#facc15", "#fb923c", "#ef4444", "#4ade80"]),
+        "Мини-игра: Пинбол": ("#170f2e", "arcade", ["#ff4ecd", "#facc15", "#22d3ee", "#4ade80"]),
+        "Мини-игра: Змейка-неон": ("#0d1f1a", "arcade", ["#4ade80", "#facc15", "#38bdf8", "#fb7185"]),
+        "Мини-игра: Прыжок по блокам": ("#1b1336", "arcade", ["#c084fc", "#f97316", "#22d3ee", "#fde047"]),
+    }
+
+    TEXT_COLORS = {
+        "Жёлтый": "#facc15",
+        "Белый": "#ffffff",
+        "Розовый": "#ff4ecd",
+        "Голубой": "#38bdf8",
+        "Салатовый": "#a3e635",
+        "Оранжевый": "#fb923c",
+        "Фиолетовый": "#c084fc",
+        "Коралловый": "#fb7185",
     }
 
     FONTS = [
-        "Arial",
-        "Arial Black",
+        "Comic Sans MS",
         "Impact",
-        "Segoe UI",
-        "Tahoma",
-        "Verdana",
+        "Arial Black",
         "Trebuchet MS",
+        "Arial",
+        "Segoe UI",
+        "Verdana",
+        "Tahoma",
         "Georgia",
         "Times New Roman",
-        "Comic Sans MS",
         "Consolas",
         "Courier New",
     ]
 
+    RESOLUTIONS = {
+        "1080x1920 (Full HD)": (1080, 1920),
+        "720x1280 (HD)": (720, 1280),
+        "540x960 (Быстро)": (540, 960),
+    }
+
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("Vertical Cut // Minimal")
-        self.root.geometry("1080x680")
-        self.root.minsize(960, 620)
-        self.root.configure(bg="#0c0f16")
+        self.root.title("ToonCut Studio // 9:16")
+        self.root.geometry("1200x770")
+        self.root.minsize(1040, 680)
 
-        self.temp_dir = tempfile.mkdtemp(prefix="vcut_clean_")
-        self.ff, self.fp = get_ffmpeg_paths()
-        self.top_photo = None
+        self.tmp_dir = tempfile.mkdtemp(prefix="tooncut_pro_")
+        self.ff, self.fp = get_ffmpeg_tools()
+        self.top_pil = None
+        self.top_tk = None
         self.running = False
+        self.phase = 0.0
+        self.bg_files_cache = []
 
+        self._init_vars()
         self._build_ui()
-        self._redraw_preview()
+        self._apply_skin()
+        self._animate_loop()
+
+    def _init_vars(self):
+        self.skin_var = tk.StringVar(value="Мульт-Неон")
+        self.layout_var = tk.StringVar(value="Превью справа")
+        self.glare_var = tk.BooleanVar(value=True)
+        self.mirror_bg_var = tk.BooleanVar(value=False)
+        self.mute_bg_var = tk.BooleanVar(value=True)
+        self.open_after_var = tk.BooleanVar(value=True)
+
+        self.src_var = tk.StringVar()
+        self.bg_dir_var = tk.StringVar()
+        self.bg_choice_var = tk.StringVar(value="Случайный из папки / сцена")
+        self.banner_var = tk.StringVar()
+        self.out_dir_var = tk.StringVar(value=os.path.join(os.path.expanduser("~"), "Desktop", "ToonCut_Clips"))
+
+        self.scene_var = tk.StringVar(value="Шары: Неоновый дождь")
+        self.share_var = tk.StringVar(value="50%")
+        self.len_var = tk.StringVar(value="30")
+        self.cnt_var = tk.StringVar(value="5")
+        self.txt_var = tk.StringVar(value="")
+        self.font_var = tk.StringVar(value="Comic Sans MS")
+        self.color_var = tk.StringVar(value="Жёлтый")
+        self.pos_var = tk.StringVar(value="На стыке")
+        self.res_var = tk.StringVar(value="1080x1920 (Full HD)")
 
     def _build_ui(self):
-        style = ttk.Style()
-        style.theme_use("clam")
-        style.configure("TFrame", background="#0c0f16")
-        style.configure("Card.TFrame", background="#141925")
-        style.configure("TLabel", background="#141925", foreground="#e6edf7", font=("Segoe UI", 10))
-        style.configure("Muted.TLabel", background="#141925", foreground="#8b96ab", font=("Segoe UI", 9))
-        style.configure("TButton", background="#1e2638", foreground="#f3f6fc", borderwidth=0, padding=7, font=("Segoe UI", 9, "bold"))
-        style.map("TButton", background=[("active", "#2a354d")])
-        style.configure("Go.TButton", background="#3b6ef6", foreground="#ffffff", borderwidth=0, padding=10, font=("Segoe UI", 10, "bold"))
-        style.map("Go.TButton", background=[("active", "#4d7cf8")])
+        self.main_wrap = ttk.Frame(self.root, padding=14)
+        self.main_wrap.pack(fill="both", expand=True)
+        self.main_wrap.columnconfigure(0, weight=3)
+        self.main_wrap.columnconfigure(1, weight=2)
+        self.main_wrap.rowconfigure(0, weight=1)
 
-        main = ttk.Frame(self.root, padding=14)
-        main.pack(fill="both", expand=True)
-        main.columnconfigure(0, weight=3)
-        main.columnconfigure(1, weight=2)
-        main.rowconfigure(0, weight=1)
+        self.controls_panel = ttk.Frame(self.main_wrap)
+        self.preview_panel = ttk.Frame(self.main_wrap, style="Card.TFrame", padding=14)
 
-        # Левая колонка: минималистичные настройки
-        left = ttk.Frame(main)
-        left.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
+        self._place_panels()
 
-        src_card = ttk.Frame(left, style="Card.TFrame", padding=12)
-        src_card.pack(fill="x", pady=(0, 10))
-        src_card.columnconfigure(1, weight=1)
+        # Карточка 1: Дизайн, раскладка и пресеты
+        c_ui = ttk.Frame(self.controls_panel, style="Card.TFrame", padding=12)
+        c_ui.pack(fill="x", pady=(0, 8))
+        for c in (1, 3):
+            c_ui.columnconfigure(c, weight=1)
+        ttk.Label(c_ui, text="1. Дизайн, кнопки и пресеты", style="Head.TLabel").grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 6))
 
-        ttk.Label(src_card, text="Источник", font=("Segoe UI", 11, "bold")).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 8))
+        ttk.Label(c_ui, text="Тема окна").grid(row=1, column=0, sticky="w")
+        cb_sk = ttk.Combobox(c_ui, textvariable=self.skin_var, values=list(self.UI_SKINS.keys()), state="readonly")
+        cb_sk.grid(row=1, column=1, sticky="ew", padx=(4, 10))
+        cb_sk.bind("<<ComboboxSelected>>", lambda _e: self._apply_skin())
 
-        self.video_var = tk.StringVar()
-        ttk.Label(src_card, text="Видео / ссылка").grid(row=1, column=0, sticky="w", padx=(0, 8))
-        e_vid = ttk.Entry(src_card, textvariable=self.video_var)
-        e_vid.grid(row=1, column=1, sticky="ew", padx=(0, 6))
-        e_vid.bind("<FocusOut>", lambda _e: self.refresh_source_preview())
-        ttk.Button(src_card, text="Файл", command=self.pick_video).grid(row=1, column=2)
+        ttk.Label(c_ui, text="Расположение").grid(row=1, column=2, sticky="w")
+        cb_ly = ttk.Combobox(c_ui, textvariable=self.layout_var, values=["Превью справа", "Превью слева"], state="readonly")
+        cb_ly.grid(row=1, column=3, sticky="ew", padx=(4, 0))
+        cb_ly.bind("<<ComboboxSelected>>", lambda _e: self._place_panels())
 
-        self.bg_folder_var = tk.StringVar()
-        ttk.Label(src_card, text="Папка фонов").grid(row=2, column=0, sticky="w", padx=(0, 8), pady=(6, 0))
-        ttk.Entry(src_card, textvariable=self.bg_folder_var).grid(row=2, column=1, sticky="ew", padx=(0, 6), pady=(6, 0))
-        ttk.Button(src_card, text="Папка", command=self.pick_bg_folder).grid(row=2, column=2, pady=(6, 0))
+        ttk.Checkbutton(c_ui, text="Блики в превью", variable=self.glare_var).grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
 
-        self.out_folder_var = tk.StringVar(value=os.path.join(os.path.expanduser("~"), "Desktop", "Vertical_Clips"))
-        ttk.Label(src_card, text="Куда сохранять").grid(row=3, column=0, sticky="w", padx=(0, 8), pady=(6, 0))
-        ttk.Entry(src_card, textvariable=self.out_folder_var).grid(row=3, column=1, sticky="ew", padx=(0, 6), pady=(6, 0))
-        ttk.Button(src_card, text="Куда", command=self.pick_out_folder).grid(row=3, column=2, pady=(6, 0))
+        btn_bar = ttk.Frame(c_ui, style="Card.TFrame")
+        btn_bar.grid(row=2, column=2, columnspan=2, sticky="e", pady=(6, 0))
+        ttk.Button(btn_bar, text="Сохранить пресет", command=self.save_preset).pack(side="left", padx=(0, 6))
+        ttk.Button(btn_bar, text="Загрузить", command=self.load_preset).pack(side="left")
 
-        # Карточка параметров и текста/шрифтов
-        opt_card = ttk.Frame(left, style="Card.TFrame", padding=12)
-        opt_card.pack(fill="x", pady=(0, 10))
-        opt_card.columnconfigure(1, weight=1)
-        opt_card.columnconfigure(3, weight=1)
+        # Карточка 2: Источник, папка фонов (на 30+ файлов) и баннер
+        c_src = ttk.Frame(self.controls_panel, style="Card.TFrame", padding=12)
+        c_src.pack(fill="x", pady=(0, 8))
+        c_src.columnconfigure(1, weight=1)
+        ttk.Label(c_src, text="2. Источник, фоны и пути", style="Head.TLabel").grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 6))
 
-        ttk.Label(opt_card, text="Нарезка, фон и текст", font=("Segoe UI", 11, "bold")).grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 8))
+        ttk.Label(c_src, text="Видео / ссылка").grid(row=1, column=0, sticky="w", padx=(0, 8))
+        e_src = ttk.Entry(c_src, textvariable=self.src_var)
+        e_src.grid(row=1, column=1, sticky="ew", padx=(0, 6))
+        e_src.bind("<FocusOut>", lambda _e: self.refresh_source_preview())
+        e_src.bind("<Return>", lambda _e: self.refresh_source_preview())
+        ttk.Button(c_src, text="Файл", command=self.pick_video).grid(row=1, column=2)
 
-        self.bg_preset_var = tk.StringVar(value="Тёмный графит")
-        ttk.Label(opt_card, text="Фон снизу").grid(row=1, column=0, sticky="w")
-        cb_bg = ttk.Combobox(opt_card, textvariable=self.bg_preset_var, values=list(self.BG_PRESETS.keys()), state="readonly")
-        cb_bg.grid(row=1, column=1, sticky="ew", padx=(4, 12))
-        cb_bg.bind("<<ComboboxSelected>>", lambda _e: self._redraw_preview())
+        ttk.Label(c_src, text="Папка фонов").grid(row=2, column=0, sticky="w", padx=(0, 8), pady=(6, 0))
+        ttk.Entry(c_src, textvariable=self.bg_dir_var).grid(row=2, column=1, sticky="ew", padx=(0, 6), pady=(6, 0))
+        ttk.Button(c_src, text="Папка", command=self.pick_bg_dir).grid(row=2, column=2, pady=(6, 0))
 
-        self.share_var = tk.StringVar(value="50%")
-        ttk.Label(opt_card, text="Доля низа").grid(row=1, column=2, sticky="w")
-        cb_sh = ttk.Combobox(opt_card, textvariable=self.share_var, values=["40%", "50%", "60%"], state="readonly")
-        cb_sh.grid(row=1, column=3, sticky="ew", padx=(4, 0))
-        cb_sh.bind("<<ComboboxSelected>>", lambda _e: self._redraw_preview())
+        ttk.Label(c_src, text="Ролик из папки").grid(row=3, column=0, sticky="w", padx=(0, 8), pady=(6, 0))
+        self.cb_bg_file = ttk.Combobox(c_src, textvariable=self.bg_choice_var, values=["Случайный из папки / сцена"], state="readonly")
+        self.cb_bg_file.grid(row=3, column=1, columnspan=2, sticky="ew", pady=(6, 0))
 
-        self.clip_len_var = tk.StringVar(value="30")
-        ttk.Label(opt_card, text="Длина (сек)").grid(row=2, column=0, sticky="w", pady=(8, 0))
-        ttk.Entry(opt_card, textvariable=self.clip_len_var, width=8).grid(row=2, column=1, sticky="w", padx=(4, 12), pady=(8, 0))
+        ttk.Label(c_src, text="Баннер").grid(row=4, column=0, sticky="w", padx=(0, 8), pady=(6, 0))
+        ttk.Entry(c_src, textvariable=self.banner_var).grid(row=4, column=1, sticky="ew", padx=(0, 6), pady=(6, 0))
+        ttk.Button(c_src, text="Баннер", command=self.pick_banner).grid(row=4, column=2, pady=(6, 0))
 
-        self.clip_cnt_var = tk.StringVar(value="5")
-        ttk.Label(opt_card, text="Кол-во").grid(row=2, column=2, sticky="w", pady=(8, 0))
-        ttk.Entry(opt_card, textvariable=self.clip_cnt_var, width=8).grid(row=2, column=3, sticky="w", padx=(4, 0), pady=(8, 0))
+        ttk.Label(c_src, text="Куда сохранить").grid(row=5, column=0, sticky="w", padx=(0, 8), pady=(6, 0))
+        ttk.Entry(c_src, textvariable=self.out_dir_var).grid(row=5, column=1, sticky="ew", padx=(0, 6), pady=(6, 0))
+        ttk.Button(c_src, text="Куда", command=self.pick_out_dir).grid(row=5, column=2, pady=(6, 0))
 
-        self.text_var = tk.StringVar(value="")
-        ttk.Label(opt_card, text="Текст в кадр").grid(row=3, column=0, sticky="w", pady=(8, 0))
-        e_txt = ttk.Entry(opt_card, textvariable=self.text_var)
-        e_txt.grid(row=3, column=1, sticky="ew", padx=(4, 12), pady=(8, 0))
-        e_txt.bind("<KeyRelease>", lambda _e: self._redraw_preview())
+        # Карточка 3: Сцены (шары / сабвей / мини-игры), текст, шрифты и цвета
+        c_cfg = ttk.Frame(self.controls_panel, style="Card.TFrame", padding=12)
+        c_cfg.pack(fill="x", pady=(0, 8))
+        for col in (1, 3):
+            c_cfg.columnconfigure(col, weight=1)
+        ttk.Label(c_cfg, text="3. Сцены, текст, шрифты и цвета", style="Head.TLabel").grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 6))
 
-        self.font_var = tk.StringVar(value="Arial")
-        ttk.Label(opt_card, text="Шрифт").grid(row=3, column=2, sticky="w", pady=(8, 0))
-        cb_fn = ttk.Combobox(opt_card, textvariable=self.font_var, values=self.FONTS, state="readonly")
-        cb_fn.grid(row=3, column=3, sticky="ew", padx=(4, 0), pady=(8, 0))
-        cb_fn.bind("<<ComboboxSelected>>", lambda _e: self._redraw_preview())
+        ttk.Label(c_cfg, text="Сцена низа").grid(row=1, column=0, sticky="w")
+        ttk.Combobox(c_cfg, textvariable=self.scene_var, values=list(self.BG_SCENES.keys()), state="readonly").grid(row=1, column=1, sticky="ew", padx=(4, 10))
 
-        self.mute_bg_var = tk.BooleanVar(value=True)
-        ttk.Checkbutton(opt_card, text="Без звука фона", variable=self.mute_bg_var).grid(row=4, column=0, columnspan=2, sticky="w", pady=(10, 0))
+        ttk.Label(c_cfg, text="Доля низа").grid(row=1, column=2, sticky="w")
+        ttk.Combobox(c_cfg, textvariable=self.share_var, values=["35%", "50%", "60%", "70%"], state="readonly").grid(row=1, column=3, sticky="ew", padx=(4, 0))
 
-        ttk.Button(left, text="Нарезать ролики", style="Go.TButton", command=self.start_render).pack(fill="x", pady=(0, 10))
+        ttk.Label(c_cfg, text="Длина (сек)").grid(row=2, column=0, sticky="w", pady=(6, 0))
+        ttk.Entry(c_cfg, textvariable=self.len_var, width=8).grid(row=2, column=1, sticky="w", padx=(4, 10), pady=(6, 0))
+
+        ttk.Label(c_cfg, text="Кол-во").grid(row=2, column=2, sticky="w", pady=(6, 0))
+        ttk.Entry(c_cfg, textvariable=self.cnt_var, width=8).grid(row=2, column=3, sticky="w", padx=(4, 0), pady=(6, 0))
+
+        ttk.Label(c_cfg, text="Текст").grid(row=3, column=0, sticky="w", pady=(6, 0))
+        ttk.Entry(c_cfg, textvariable=self.txt_var).grid(row=3, column=1, sticky="ew", padx=(4, 10), pady=(6, 0))
+
+        ttk.Label(c_cfg, text="Шрифт").grid(row=3, column=2, sticky="w", pady=(6, 0))
+        ttk.Combobox(c_cfg, textvariable=self.font_var, values=self.FONTS, state="readonly").grid(row=3, column=3, sticky="ew", padx=(4, 0), pady=(6, 0))
+
+        ttk.Label(c_cfg, text="Цвет текста").grid(row=4, column=0, sticky="w", pady=(6, 0))
+        ttk.Combobox(c_cfg, textvariable=self.color_var, values=list(self.TEXT_COLORS.keys()), state="readonly").grid(row=4, column=1, sticky="ew", padx=(4, 10), pady=(6, 0))
+
+        ttk.Label(c_cfg, text="Качество").grid(row=4, column=2, sticky="w", pady=(6, 0))
+        ttk.Combobox(c_cfg, textvariable=self.res_var, values=list(self.RESOLUTIONS.keys()), state="readonly").grid(row=4, column=3, sticky="ew", padx=(4, 0), pady=(6, 0))
+
+        ttk.Label(c_cfg, text="Позиция").grid(row=5, column=0, sticky="w", pady=(6, 0))
+        ttk.Combobox(c_cfg, textvariable=self.pos_var, values=["На стыке", "Сверху", "Снизу"], state="readonly").grid(row=5, column=1, sticky="ew", padx=(4, 10), pady=(6, 0))
+
+        ttk.Checkbutton(c_cfg, text="Зеркалить фон", variable=self.mirror_bg_var).grid(row=5, column=2, sticky="w", pady=(6, 0))
+        ttk.Checkbutton(c_cfg, text="Без звука фона", variable=self.mute_bg_var).grid(row=5, column=3, sticky="w", pady=(6, 0))
+
+        ttk.Checkbutton(c_cfg, text="Открыть папку после сборки", variable=self.open_after_var).grid(row=6, column=0, columnspan=4, sticky="w", pady=(6, 0))
+
+        ttk.Button(self.controls_panel, text="Нарезать ролики", style="Cut.TButton", command=self.start_render).pack(fill="x", pady=(0, 8))
 
         # Лог
-        log_card = ttk.Frame(left, style="Card.TFrame", padding=10)
-        log_card.pack(fill="both", expand=True)
-        ttk.Label(log_card, text="Статус", font=("Segoe UI", 10, "bold")).pack(anchor="w")
-        self.log_txt = tk.Text(log_card, height=6, bg="#0d111a", fg="#c8d2e3", relief="flat", font=("Consolas", 9))
-        self.log_txt.pack(fill="both", expand=True, pady=(4, 0))
+        c_log = ttk.Frame(self.controls_panel, style="Card.TFrame", padding=10)
+        c_log.pack(fill="both", expand=True)
+        ttk.Label(c_log, text="Лог", style="Head.TLabel").pack(anchor="w")
+        self.log_widget = tk.Text(c_log, height=5, bg="#0e0b1c", fg="#f8f5ff", relief="flat", font=("Consolas", 9))
+        self.log_widget.pack(fill="both", expand=True, pady=(4, 0))
 
-        # Правая колонка: чистое превью 9:16
-        right = ttk.Frame(main, style="Card.TFrame", padding=14)
-        right.grid(row=0, column=1, sticky="nsew")
-
-        ttk.Label(right, text="Превью 9:16", font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
-        self.canvas = tk.Canvas(right, width=250, height=444, bg="#07090e", highlightthickness=1, highlightbackground="#263047")
+        # Панель превью
+        ttk.Label(self.preview_panel, text="Превью 9:16", style="Head.TLabel").pack(anchor="w", pady=(0, 8))
+        self.canvas = tk.Canvas(self.preview_panel, width=264, height=470, bg="#090712", highlightthickness=2, highlightbackground="#ff4ecd")
         self.canvas.pack(anchor="center")
-
-        self.info_lbl = ttk.Label(right, text="Готово", style="Muted.TLabel")
+        self.info_lbl = ttk.Label(self.preview_panel, text="Готово", style="Muted.TLabel")
         self.info_lbl.pack(anchor="center", pady=(8, 0))
+
+    def _place_panels(self):
+        if self.layout_var.get() == "Превью слева":
+            self.preview_panel.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
+            self.controls_panel.grid(row=0, column=1, sticky="nsew")
+        else:
+            self.controls_panel.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
+            self.preview_panel.grid(row=0, column=1, sticky="nsew")
+
+    def _apply_skin(self):
+        sk = self.UI_SKINS.get(self.skin_var.get(), self.UI_SKINS["Мульт-Неон"])
+        self.root.configure(bg=sk["bg"])
+        st = ttk.Style()
+        st.theme_use("clam")
+        st.configure("TFrame", background=sk["bg"])
+        st.configure("Card.TFrame", background=sk["card"])
+        st.configure("TLabel", background=sk["card"], foreground=sk["text"], font=("Comic Sans MS", 9))
+        st.configure("Muted.TLabel", background=sk["card"], foreground=sk["muted"], font=("Comic Sans MS", 9))
+        st.configure("Head.TLabel", background=sk["card"], foreground=sk["title"], font=("Comic Sans MS", 10, "bold"))
+        st.configure("TButton", background=sk["btn"], foreground=sk["text"], borderwidth=0, padding=6, font=("Comic Sans MS", 9, "bold"))
+        st.map("TButton", background=[("active", sk["btn_act"])])
+        st.configure("Cut.TButton", background=sk["accent"], foreground="#ffffff", borderwidth=0, padding=10, font=("Comic Sans MS", 11, "bold"))
+        st.map("Cut.TButton", background=[("active", sk["btn_act"])])
+        st.configure("TCheckbutton", background=sk["card"], foreground=sk["text"], font=("Comic Sans MS", 9))
+        st.map("TCheckbutton", background=[("active", sk["card"])])
+        if hasattr(self, "canvas"):
+            self.canvas.configure(highlightbackground=sk["accent"])
 
     def log(self, msg: str):
         ts = time.strftime("%H:%M:%S")
-        self.log_txt.insert("end", f"[{ts}] {msg}\n")
-        self.log_txt.see("end")
+        self.log_widget.insert("end", f"[{ts}] {msg}\n")
+        self.log_widget.see("end")
+
+    def save_preset(self):
+        path = filedialog.asksaveasfilename(
+            parent=self.root,
+            defaultextension=".json",
+            filetypes=[("JSON preset", "*.json")],
+        )
+        if not path:
+            return
+        data = {
+            "skin": self.skin_var.get(),
+            "layout": self.layout_var.get(),
+            "glare": self.glare_var.get(),
+            "bg_dir": self.bg_dir_var.get(),
+            "banner": self.banner_var.get(),
+            "out_dir": self.out_dir_var.get(),
+            "scene": self.scene_var.get(),
+            "share": self.share_var.get(),
+            "len": self.len_var.get(),
+            "cnt": self.cnt_var.get(),
+            "txt": self.txt_var.get(),
+            "font": self.font_var.get(),
+            "color": self.color_var.get(),
+            "pos": self.pos_var.get(),
+            "res": self.res_var.get(),
+            "mirror_bg": self.mirror_bg_var.get(),
+            "mute_bg": self.mute_bg_var.get(),
+            "open_after": self.open_after_var.get(),
+        }
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        self.log(f"Пресет сохранён: {os.path.basename(path)}")
+
+    def load_preset(self):
+        path = filedialog.askopenfilename(parent=self.root, filetypes=[("JSON preset", "*.json")])
+        if not path or not os.path.exists(path):
+            return
+        with open(path, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        self.skin_var.set(d.get("skin", self.skin_var.get()))
+        self.layout_var.set(d.get("layout", self.layout_var.get()))
+        self.glare_var.set(bool(d.get("glare", True)))
+        self.bg_dir_var.set(d.get("bg_dir", ""))
+        self.banner_var.set(d.get("banner", ""))
+        self.out_dir_var.set(d.get("out_dir", self.out_dir_var.get()))
+        self.scene_var.set(d.get("scene", self.scene_var.get()))
+        self.share_var.set(d.get("share", self.share_var.get()))
+        self.len_var.set(str(d.get("len", "30")))
+        self.cnt_var.set(str(d.get("cnt", "5")))
+        self.txt_var.set(d.get("txt", ""))
+        self.font_var.set(d.get("font", self.font_var.get()))
+        self.color_var.set(d.get("color", self.color_var.get()))
+        self.pos_var.set(d.get("pos", self.pos_var.get()))
+        self.res_var.set(d.get("res", self.res_var.get()))
+        self.mirror_bg_var.set(bool(d.get("mirror_bg", False)))
+        self.mute_bg_var.set(bool(d.get("mute_bg", True)))
+        self.open_after_var.set(bool(d.get("open_after", True)))
+        self._apply_skin()
+        self._place_panels()
+        self._scan_bg_folder()
+        self.log(f"Пресет загружен: {os.path.basename(path)}")
 
     def pick_video(self):
         p = filedialog.askopenfilename(
             parent=self.root,
-            filetypes=[("Video files", "*.mp4 *.mov *.mkv *.avi *.webm"), ("All files", "*.*")]
+            filetypes=[("Video files", "*.mp4 *.mov *.mkv *.avi *.webm"), ("All files", "*.*")],
         )
         if p:
-            self.video_var.set(p)
+            self.src_var.set(p)
             self.refresh_source_preview()
 
-    def pick_bg_folder(self):
+    def pick_bg_dir(self):
         d = filedialog.askdirectory(parent=self.root)
         if d:
-            self.bg_folder_var.set(d)
-            self.log(f"Папка фонов: {d}")
+            self.bg_dir_var.set(d)
+            self._scan_bg_folder()
 
-    def pick_out_folder(self):
+    def _scan_bg_folder(self):
+        d = self.bg_dir_var.get().strip()
+        files = []
+        if d and os.path.isdir(d):
+            for ext in ("*.mp4", "*.mov", "*.mkv", "*.webm", "*.avi"):
+                files.extend(glob.glob(os.path.join(d, ext)))
+        files.sort()
+        self.bg_files_cache = files
+        names = ["Случайный из папки / сцена"] + [os.path.basename(x) for x in files]
+        self.cb_bg_file["values"] = names
+        self.bg_choice_var.set(names[0])
+        self.log(f"Найдено фоновых роликов: {len(files)}")
+
+    def pick_banner(self):
+        p = filedialog.askopenfilename(
+            parent=self.root,
+            filetypes=[("Images", "*.png *.jpg *.jpeg *.webp"), ("All files", "*.*")],
+        )
+        if p:
+            self.banner_var.set(p)
+            self.log(f"Баннер: {os.path.basename(p)}")
+
+    def pick_out_dir(self):
         d = filedialog.askdirectory(parent=self.root)
         if d:
-            self.out_folder_var.set(d)
+            self.out_dir_var.set(d)
 
     def refresh_source_preview(self):
-        src = self.video_var.get().strip()
+        src = self.src_var.get().strip()
         if not src:
-            self.top_photo = None
-            self._redraw_preview()
+            self.top_pil = None
             return
 
-        def task():
-            thumb_file = os.path.join(self.temp_dir, "top_frame.jpg")
+        def worker():
+            out_jpg = os.path.join(self.tmp_dir, "src_frame.jpg")
             ok = False
             if os.path.exists(src) and self.ff:
-                ok = capture_video_frame(src, thumb_file, self.ff, 3.0) or capture_video_frame(src, thumb_file, self.ff, 0.0)
+                ok = grab_frame(src, out_jpg, self.ff, 2.0) or grab_frame(src, out_jpg, self.ff, 0.0)
             elif src.startswith("http://") or src.startswith("https://"):
-                vid_id = extract_youtube_id(src)
-                if vid_id:
-                    ok = download_yt_thumb(vid_id, thumb_file)
+                yt_id = extract_yt_id(src)
+                if yt_id:
+                    ok = download_yt_thumb(yt_id, out_jpg)
 
-            if ok and HAS_PIL and os.path.exists(thumb_file):
-                img = Image.open(thumb_file).convert("RGB")
-                self.root.after(0, lambda im=img: self._set_top_image(im))
-                self.root.after(0, lambda: self.log("Кадр для превью загружен."))
+            if ok and HAS_PIL and os.path.exists(out_jpg):
+                im = Image.open(out_jpg).convert("RGB")
+                self.root.after(0, lambda img=im: setattr(self, "top_pil", img))
+                self.root.after(0, lambda: self.log("Кадр для верхнего окна загружен."))
             else:
-                self.root.after(0, lambda: self.log("Не удалось получить кадр по ссылке — проверь ссылку или выбери файл."))
+                self.root.after(0, lambda: self.log("Не удалось подтянуть кадр по ссылке — проверь ссылку или выбери файл."))
 
-        threading.Thread(target=task, daemon=True).start()
+        threading.Thread(target=worker, daemon=True).start()
 
-    def _set_top_image(self, pil_img):
-        self._raw_top_pil = pil_img
-        self._redraw_preview()
+    def _animate_loop(self):
+        self.phase += 0.08
+        self._draw_preview()
+        self.root.after(50, self._animate_loop)
 
-    def _redraw_preview(self):
-        w, h = 250, 444
+    def _draw_preview(self):
+        w, h = 264, 470
         self.canvas.delete("all")
 
-        share_map = {"40%": 0.4, "50%": 0.5, "60%": 0.6}
-        bot_ratio = share_map.get(self.share_var.get(), 0.5)
+        share_map = {"35%": 0.35, "50%": 0.50, "60%": 0.60, "70%": 0.70}
+        bot_ratio = share_map.get(self.share_var.get(), 0.50)
         bot_h = int(h * bot_ratio)
         top_h = h - bot_h
 
-        # Верхняя часть
-        if HAS_PIL and getattr(self, "_raw_top_pil", None) is not None:
-            im = self._raw_top_pil.copy()
-            im = im.resize((w, top_h))
-            self.top_photo = ImageTk.PhotoImage(im)
-            self.canvas.create_image(0, 0, anchor="nw", image=self.top_photo)
+        # Верхний слой (видео/превью)
+        if HAS_PIL and self.top_pil is not None:
+            im = self.top_pil.copy().resize((w, top_h))
+            self.top_tk = ImageTk.PhotoImage(im)
+            self.canvas.create_image(0, 0, anchor="nw", image=self.top_tk)
         else:
-            self.canvas.create_rectangle(0, 0, w, top_h, fill="#111622", outline="")
-            self.canvas.create_text(w // 2, top_h // 2, text="ВИДЕО СВЕРХУ", fill="#7d889e", font=("Segoe UI", 10, "bold"))
+            self.canvas.create_rectangle(0, 0, w, top_h, fill="#191330", outline="")
+            self.canvas.create_text(w // 2, top_h // 2, text="ВИДЕО СВЕРХУ", fill="#e2d9ff", font=("Comic Sans MS", 11, "bold"))
 
-        # Нижняя часть
-        bot_color = self.BG_PRESETS.get(self.bg_preset_var.get(), "#0d1017")
-        self.canvas.create_rectangle(0, top_h, w, h, fill=bot_color, outline="")
-        self.canvas.create_text(
-            w // 2, top_h + bot_h // 2,
-            text=self.bg_preset_var.get(),
-            fill="#9aa6bd", font=("Segoe UI", 9)
+        # Нижний слой (сцены: шары / сабвей / мини-игры)
+        base_col, kind, palette = self.BG_SCENES.get(
+            self.scene_var.get(), ("#120e29", "balls", ["#ff4ecd", "#38bdf8", "#facc15"])
         )
+        self.canvas.create_rectangle(0, top_h, w, h, fill=base_col, outline="")
 
-        # Линия раздела
-        self.canvas.create_line(0, top_h, w, top_h, fill="#2d3954", width=1)
+        if kind == "subway":
+            for lane in (1, 2, 3):
+                lx = int(w * lane / 4)
+                self.canvas.create_line(lx, top_h, lx, h, fill="#3c4c70", width=2)
+            for step in range(4):
+                ty = top_h + int(((self.phase * 35 + step * 55) % max(20, bot_h)))
+                self.canvas.create_line(0, ty, w, ty, fill="#222d47", width=1)
+            lane_idx = int(self.phase * 0.5) % 3 + 1
+            rx = int(w * lane_idx / 4)
+            jump = abs(((self.phase * 1.4) % 2) - 1) * 18
+            ry = h - 42 - int(jump)
+            self.canvas.create_oval(rx - 13, ry - 13, rx + 13, ry + 13, fill=palette[0], outline="#ffffff", width=2)
+        elif kind == "arcade":
+            for idx, col in enumerate(palette):
+                bx = int(w * (0.2 + 0.2 * idx))
+                by = top_h + 36 + ((idx * 38 + int(self.phase * 24)) % max(30, bot_h - 60))
+                self.canvas.create_rectangle(bx - 16, by - 9, bx + 16, by + 9, fill=col, outline="#ffffff", width=2)
+        else:
+            for idx, col in enumerate(palette):
+                bx = int(w * (0.16 + 0.17 * idx) + 16 * (0.5 - abs(((self.phase + idx * 0.4) % 2) - 1)))
+                by = top_h + int(bot_h * (0.22 + 0.15 * (idx % 4)))
+                r = 12 + (idx % 3) * 4
+                self.canvas.create_oval(bx - r, by - r, bx + r, by + r, fill=col, outline="#ffffff", width=2)
 
-        # Текст пользователя с выбранным шрифтом
-        txt = self.text_var.get().strip()
-        if txt:
-            fn = self.font_var.get() or "Arial"
-            self.canvas.create_text(
-                w // 2, top_h,
-                text=txt,
-                fill="#ffffff",
-                font=(fn, 13, "bold"),
-                width=w - 20,
+        # Опциональные блики поверх превью
+        if self.glare_var.get():
+            gx = int((self.phase * 28) % (w + 90)) - 45
+            self.canvas.create_polygon(
+                gx, 0, gx + 28, 0, gx - 24, h, gx - 52, h,
+                fill="#ffffff", stipple="gray25", outline=""
             )
 
-        self.info_lbl.configure(text=f"Низ: {self.share_var.get()} • Шрифт: {self.font_var.get()}")
+        sk = self.UI_SKINS.get(self.skin_var.get(), self.UI_SKINS["Мульт-Неон"])
+        self.canvas.create_line(0, top_h, w, top_h, fill=sk["accent"], width=2)
+
+        txt = self.txt_var.get().strip()
+        if txt:
+            pos = self.pos_var.get()
+            ty = 26 if pos == "Сверху" else (h - 28 if pos == "Снизу" else top_h)
+            col_hex = self.TEXT_COLORS.get(self.color_var.get(), "#facc15")
+            self.canvas.create_text(
+                w // 2, ty,
+                text=txt,
+                fill=col_hex,
+                font=(self.font_var.get() or "Comic Sans MS", 13, "bold"),
+                width=w - 24,
+            )
+
+        self.info_lbl.configure(text=f"{self.scene_var.get()} • {self.font_var.get()}")
+
+    def _pick_bg_video(self):
+        if not self.bg_files_cache:
+            return None
+        choice = self.bg_choice_var.get()
+        if choice and choice != "Случайный из папки / сцена":
+            for path in self.bg_files_cache:
+                if os.path.basename(path) == choice:
+                    return path
+        return random.choice(self.bg_files_cache)
 
     def start_render(self):
         if self.running:
-            self.log("Рендер уже выполняется.")
+            self.log("Нарезка уже выполняется.")
             return
-
-        src = self.video_var.get().strip()
+        src = self.src_var.get().strip()
         if not src or not os.path.exists(src):
-            messagebox.showwarning("Файл не выбран", "Для локальной нарезки выбери видеофайл кнопкой «Файл».")
+            messagebox.showwarning("Нужен видеофайл", "Выбери локальный видеофайл кнопкой «Файл» для нарезки.")
             return
         if not self.ff or not self.fp:
-            messagebox.showerror("FFmpeg не найден", "Не найдены ffmpeg.exe / ffprobe.exe рядом с программой.")
+            messagebox.showerror("Нет FFmpeg", "Не найдены ffmpeg.exe / ffprobe.exe.")
             return
 
         self.running = True
@@ -416,67 +667,75 @@ class CleanShortsApp:
 
     def _render_worker(self, src_path: str):
         try:
-            out_dir = self.out_folder_var.get().strip() or os.path.join(os.path.expanduser("~"), "Desktop", "Vertical_Clips")
+            out_dir = self.out_dir_var.get().strip() or os.path.join(os.path.expanduser("~"), "Desktop", "ToonCut_Clips")
             os.makedirs(out_dir, exist_ok=True)
 
-            clip_len = max(5, int(self.clip_len_var.get() or "30"))
-            clip_cnt = max(1, int(self.clip_cnt_var.get() or "5"))
-            dur = get_duration(src_path, self.fp)
+            clip_len = max(5, int(self.len_var.get() or "30"))
+            clip_cnt = max(1, int(self.cnt_var.get() or "5"))
+            dur = probe_duration(src_path, self.fp)
             if dur <= 0:
-                self.root.after(0, lambda: self.log("Не удалось прочитать длительность видео."))
+                self.root.after(0, lambda: self.log("Ошибка: не удалось прочитать длительность видео."))
                 return
 
             if dur <= clip_len or clip_cnt == 1:
                 starts = [0.0]
             else:
-                max_st = max(0.0, dur - clip_len)
-                starts = [round(i * (max_st / (clip_cnt - 1)), 2) for i in range(clip_cnt)]
+                span = max(0.0, dur - clip_len)
+                starts = [round(i * (span / (clip_cnt - 1)), 2) for i in range(clip_cnt)]
 
-            bg_files = []
-            bg_dir = self.bg_folder_var.get().strip()
-            if bg_dir and os.path.isdir(bg_dir):
-                for ext in ("*.mp4", "*.mov", "*.mkv", "*.webm"):
-                    bg_files.extend(glob.glob(os.path.join(bg_dir, ext)))
-
-            share_map = {"40%": 0.4, "50%": 0.5, "60%": 0.6}
-            bot_ratio = share_map.get(self.share_var.get(), 0.5)
-            out_w, out_h = 1080, 1920
+            share_map = {"35%": 0.35, "50%": 0.50, "60%": 0.60, "70%": 0.70}
+            bot_ratio = share_map.get(self.share_var.get(), 0.50)
+            out_w, out_h = self.RESOLUTIONS.get(self.res_var.get(), (1080, 1920))
             bot_h = int(out_h * bot_ratio)
             bot_h -= bot_h % 2
             top_h = out_h - bot_h
 
-            font_path = find_font_file(self.font_var.get())
-            overlay_txt = escape_drawtext(self.text_var.get().strip())
+            font_file = find_font_file(self.font_var.get())
+            txt_esc = escape_ff_text(self.txt_var.get().strip())
+            col_ff = self.TEXT_COLORS.get(self.color_var.get(), "#facc15").replace("#", "0x")
+            banner_path = self.banner_var.get().strip()
+            base_hex = self.BG_SCENES.get(self.scene_var.get(), ("#120e29",))[0].lstrip("#")
+            mirror_expr = ",hflip" if self.mirror_bg_var.get() else ""
 
             for idx, st in enumerate(starts, 1):
                 out_file = os.path.join(out_dir, f"clip_{idx:02d}.mp4")
                 self.root.after(0, lambda i=idx, n=len(starts): self.log(f"Рендер {i}/{n}..."))
 
                 cmd = [self.ff, "-y", "-ss", str(st), "-t", str(clip_len), "-i", src_path]
-                has_bg_video = bool(bg_files)
-                if has_bg_video:
-                    bg_pick = random.choice(bg_files)
+                bg_pick = self._pick_bg_video()
+                if bg_pick:
                     cmd.extend(["-stream_loop", "-1", "-i", bg_pick])
                     fc = (
                         f"[0:v]scale={out_w}:{top_h}:force_original_aspect_ratio=increase,crop={out_w}:{top_h}[top];"
-                        f"[1:v]scale={out_w}:{bot_h}:force_original_aspect_ratio=increase,crop={out_w}:{bot_h}[bot];"
+                        f"[1:v]scale={out_w}:{bot_h}:force_original_aspect_ratio=increase,crop={out_w}:{bot_h}{mirror_expr}[bot];"
                         f"[top][bot]vstack=inputs=2[v0]"
                     )
                 else:
-                    hex_bg = self.BG_PRESETS.get(self.bg_preset_var.get(), "#0d1017").lstrip("#")
-                    cmd.extend(["-f", "lavfi", "-i", f"color=c=0x{hex_bg}:s={out_w}x{bot_h}:r=30:d={clip_len}"])
+                    cmd.extend(["-f", "lavfi", "-i", f"color=c=0x{base_hex}:s={out_w}x{bot_h}:r=30:d={clip_len}"])
                     fc = (
                         f"[0:v]scale={out_w}:{top_h}:force_original_aspect_ratio=increase,crop={out_w}:{top_h}[top];"
-                        f"[top][1:v]vstack=inputs=2[v0]"
+                        f"[1:v]{mirror_expr.lstrip(',') if mirror_expr else 'null'}[bot];"
+                        f"[top][bot]vstack=inputs=2[v0]"
                     )
 
                 cur = "[v0]"
-                if overlay_txt and font_path:
+                next_idx = 2
+                if banner_path and os.path.exists(banner_path):
+                    cmd.extend(["-i", banner_path])
+                    bw = int(out_w * 0.65)
+                    fc += f";[{next_idx}:v]scale={bw}:-1[bnr];{cur}[bnr]overlay=(W-w)/2:{top_h}-h/2[v{next_idx}]"
+                    cur = f"[v{next_idx}]"
+                    next_idx += 1
+
+                if txt_esc and font_file:
+                    pos = self.pos_var.get()
+                    y_expr = "60" if pos == "Сверху" else ("h-text_h-80" if pos == "Снизу" else f"{top_h}-text_h/2")
                     fc += (
-                        f";{cur}drawtext=fontfile='{font_path}':text='{overlay_txt}':"
-                        f"fontcolor=white:fontsize=46:x=(w-text_w)/2:y={top_h - 24}[v1]"
+                        f";{cur}drawtext=fontfile='{font_file}':text='{txt_esc}':"
+                        f"fontcolor={col_ff}:fontsize=48:borderw=3:bordercolor=black:"
+                        f"x=(w-text_w)/2:y={y_expr}[v{next_idx}]"
                     )
-                    cur = "[v1]"
+                    cur = f"[v{next_idx}]"
 
                 cmd.extend([
                     "-filter_complex", fc,
@@ -489,25 +748,26 @@ class CleanShortsApp:
                     out_file,
                 ])
 
-                res = run_hidden(cmd, text=True)
+                res = run_cmd(cmd, text=True)
                 if res.returncode == 0 and os.path.exists(out_file) and os.path.getsize(out_file) > 1024:
                     self.root.after(0, lambda f=os.path.basename(out_file): self.log(f"Готово: {f}"))
                 else:
-                    err = ((res.stderr or "").strip().splitlines() or ["Ошибка ffmpeg"])[-1]
+                    err = ((res.stderr or "").strip().splitlines() or ["Ошибка FFmpeg"])[-1]
                     self.root.after(0, lambda e=err: self.log(f"Ошибка: {e}"))
 
-            self.root.after(0, lambda d=out_dir: self.log(f"Завершено. Папка: {d}"))
-            try:
-                os.startfile(out_dir)
-            except Exception:
-                pass
+            self.root.after(0, lambda d=out_dir: self.log(f"Завершено! Папка: {d}"))
+            if self.open_after_var.get():
+                try:
+                    os.startfile(out_dir)
+                except Exception:
+                    pass
         finally:
             self.running = False
 
 
 def main():
     root = tk.Tk()
-    CleanShortsApp(root)
+    ToonClipperStudio(root)
     root.mainloop()
 
 
