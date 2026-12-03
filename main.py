@@ -83,6 +83,38 @@ def find_moments_energy(video_path, ffmpeg_bin, ffprobe_bin, clip_len=30, top_n=
     return picked if picked else [0.0]
 
 
+def find_app_browser():
+    candidates = [
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        shutil.which("msedge"),
+        shutil.which("chrome"),
+    ]
+    for exe in candidates:
+        if exe and os.path.exists(exe):
+            return exe
+    return None
+
+
+def open_app_window(url, profile_dir):
+    browser = find_app_browser()
+    if browser:
+        os.makedirs(profile_dir, exist_ok=True)
+        cmd = [
+            browser,
+            f"--app={url}",
+            f"--user-data-dir={profile_dir}",
+            "--window-size=1280,840",
+            "--disable-features=TranslateUI",
+        ]
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    webbrowser.open(url)
+    return False
+
+
 HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -745,21 +777,21 @@ def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(state))
     port = server.server_address[1]
     url = f"http://127.0.0.1:{port}"
+    profile_dir = os.path.join(os.path.expanduser("~"), "AppData", "Local", "VerticalCutStudio", "app_profile")
 
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    webbrowser.open(url)
-    state.log(f"Интерфейс открыт: {url}")
+    opened_app = open_app_window(url, profile_dir)
+    state.log("Запущено как отдельное окно приложения." if opened_app else f"Открыто в браузере: {url}")
 
-    # Держим процесс активным, пока открыто окно управления
     ctrl = tk.Toplevel(tk_root)
-    ctrl.title("STUDIO // Сервер активен")
-    ctrl.geometry("360x140")
+    ctrl.title("STUDIO // Модуль программы")
+    ctrl.geometry("360x145")
     ctrl.configure(bg="#101420")
-    tk.Label(ctrl, text="STUDIO запущена", bg="#101420", fg="#f8fafc", font=("Segoe UI", 12, "bold")).pack(pady=(16, 4))
-    tk.Label(ctrl, text=url, bg="#101420", fg="#94a3b8", font=("Segoe UI", 9)).pack()
+    tk.Label(ctrl, text="STUDIO запущена в режиме окна", bg="#101420", fg="#f8fafc", font=("Segoe UI", 11, "bold")).pack(pady=(16, 4))
+    tk.Label(ctrl, text="Закрой это окно, чтобы остановить движок.", bg="#101420", fg="#94a3b8", font=("Segoe UI", 9)).pack()
     tk.Button(
-        ctrl, text="Открыть интерфейс снова", bg="#7c5cff", fg="#ffffff",
-        relief="flat", padx=14, pady=6, cursor="hand2", command=lambda: webbrowser.open(url)
+        ctrl, text="Открыть окно снова", bg="#7c5cff", fg="#ffffff",
+        relief="flat", padx=14, pady=6, cursor="hand2", command=lambda: open_app_window(url, profile_dir)
     ).pack(pady=12)
     ctrl.protocol("WM_DELETE_WINDOW", lambda: (server.shutdown(), tk_root.destroy()))
     tk_root.mainloop()
