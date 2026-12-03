@@ -2,13 +2,14 @@ import os
 import sys
 import json
 import glob
-import random
+import time
 import shutil
+import random
+import tempfile
 import threading
 import subprocess
-import webbrowser
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 import tkinter as tk
 from tkinter import filedialog
 import numpy as np
@@ -31,31 +32,44 @@ def get_ffmpeg_paths():
     return ff, fp
 
 
+def get_ytdlp_path():
+    base_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    candidates = [
+        os.path.join(base_dir, "yt-dlp.exe"),
+        os.path.join(base_dir, "_internal", "yt-dlp.exe"),
+        shutil.which("yt-dlp"),
+    ]
+    return next((p for p in candidates if p and os.path.exists(p)), None)
+
+
 def get_duration(video_path, ffprobe_bin):
+    if not video_path or not ffprobe_bin:
+        return 0.0
     cmd = [
         ffprobe_bin, "-v", "error",
         "-show_entries", "format=duration",
         "-of", "default=noprint_wrappers=1:nokey=1",
         video_path
     ]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=25)
     try:
-        return float(res.stdout.strip())
-    except ValueError:
+        return max(0.0, float(res.stdout.strip()))
+    except Exception:
         return 0.0
 
 
-def find_moments_energy(video_path, ffmpeg_bin, ffprobe_bin, clip_len=30, top_n=5):
+def find_moments_energy(video_path, ffmpeg_bin, ffprobe_bin, clip_len=30, top_n=5, sensitivity=1.0, offset_sec=0.0):
     total_dur = get_duration(video_path, ffprobe_bin)
     if total_dur <= clip_len:
         return [0.0]
 
     cmd = [
-        ffmpeg_bin, "-i", video_path,
+        ffmpeg_bin, "-v", "error",
+        "-i", video_path,
         "-vn", "-ac", "1", "-ar", "8000",
         "-f", "s16le", "-"
     ]
-    proc = subprocess.run(cmd, capture_output=True)
+    proc = subprocess.run(cmd, capture_output=True, timeout=90)
     audio = np.frombuffer(proc.stdout, dtype=np.int16).astype(np.float32)
 
     sr = 8000
@@ -68,19 +82,40 @@ def find_moments_energy(video_path, ffmpeg_bin, ffprobe_bin, clip_len=30, top_n=
         for i in range(total_secs)
     ])
 
+    if sensitivity != 1.0:
+        sec_energy = np.power(np.maximum(sec_energy, 1e-5), sensitivity)
+
     scores = []
-    for start in range(0, total_secs - clip_len):
-        scores.append((float(np.mean(sec_energy[start:start + clip_len])), start))
+    max_start = max(1, total_secs - clip_len)
+    for start in range(0, max_start):
+        score = float(np.mean(sec_energy[start:start + clip_len]))
+        scores.append((score, start))
     scores.sort(reverse=True, key=lambda x: x[0])
 
     picked = []
+    min_gap = max(5, int(clip_len * 0.85))
     for _, st in scores:
-        if all(abs(st - p) >= clip_len for p in picked):
-            picked.append(float(st))
+        adj = max(0.0, min(float(total_dur - clip_len), float(st) + float(offset_sec)))
+        if all(abs(adj - p) >= min_gap for p in picked):
+            picked.append(round(adj, 2))
         if len(picked) >= top_n:
             break
+
     picked.sort()
     return picked if picked else [0.0]
+
+
+def find_moments_even(video_path, ffprobe_bin, clip_len=30, top_n=5, offset_sec=0.0):
+    total_dur = get_duration(video_path, ffprobe_bin)
+    if total_dur <= clip_len or top_n <= 1:
+        return [0.0]
+    max_start = max(0.0, total_dur - clip_len)
+    step = max_start / (top_n - 1)
+    arr = []
+    for i in range(top_n):
+        val = max(0.0, min(max_start, i * step + float(offset_sec)))
+        arr.append(round(val, 2))
+    return arr
 
 
 def find_app_browser():
@@ -106,426 +141,693 @@ def open_app_window(url, profile_dir):
             browser,
             f"--app={url}",
             f"--user-data-dir={profile_dir}",
-            "--window-size=1280,840",
+            "--window-size=1360,860",
             "--disable-features=TranslateUI",
         ]
         subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
+    import webbrowser
     webbrowser.open(url)
     return False
 
 
-HTML_PAGE = r"""<!DOCTYPE html>
+HTML_AE_STUDIO = r"""<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>STUDIO // Vertical Clips</title>
+<title>AE CUT // Vertical Motion & Shorts Studio</title>
 <style>
   :root {
-    --bg: #06080d;
-    --card: #101420;
-    --card-2: #171c2c;
-    --line: rgba(255,255,255,0.09);
-    --text: #f8fafc;
-    --muted: #94a3b8;
-    --accent: #7c5cff;
-    --accent-2: #22d3ee;
-    --ok: #22c55e;
+    --bg: #080a0f;
+    --panel: #10131c;
+    --panel-2: #161b28;
+    --line: rgba(255,255,255,0.08);
+    --line-hi: rgba(114, 137, 255, 0.36);
+    --text: #eef2ff;
+    --muted: #8b95b0;
+    --ae-blue: #4f7cff;
+    --ae-violet: #9b6bff;
+    --ae-cyan: #22d3ee;
+    --ae-green: #22c55e;
+    --ae-amber: #f59e0b;
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font-family: 'Segoe UI', Inter, Arial, sans-serif;
-    min-height: 100vh; overflow-x: hidden; position: relative;
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', Inter, -apple-system, Arial, sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
   }
-  .glow-1 {
-    position: fixed; top: -180px; left: -120px; width: 540px; height: 540px;
-    background: radial-gradient(circle, rgba(124,92,255,0.32), transparent 70%);
-    filter: blur(26px); pointer-events: none; z-index: 0;
-    animation: drift 9s ease-in-out infinite alternate;
+
+  /* Блики и свечение в стиле After Effects */
+  .flare-a {
+    position: fixed; top: -180px; left: -140px; width: 560px; height: 560px;
+    background: radial-gradient(circle, rgba(79,124,255,0.24), transparent 70%);
+    filter: blur(28px); pointer-events: none; z-index: 0;
+    animation: flareMoveA 10s ease-in-out infinite alternate;
   }
-  .glow-2 {
-    position: fixed; bottom: -200px; right: -120px; width: 580px; height: 580px;
-    background: radial-gradient(circle, rgba(34,211,238,0.22), transparent 70%);
-    filter: blur(30px); pointer-events: none; z-index: 0;
-    animation: drift 11s ease-in-out infinite alternate-reverse;
+  .flare-b {
+    position: fixed; top: 15%; right: -180px; width: 520px; height: 520px;
+    background: radial-gradient(circle, rgba(155,107,255,0.20), transparent 70%);
+    filter: blur(32px); pointer-events: none; z-index: 0;
+    animation: flareMoveB 12s ease-in-out infinite alternate;
   }
-  @keyframes drift {
+  .flare-c {
+    position: fixed; bottom: -220px; left: 25%; width: 640px; height: 420px;
+    background: radial-gradient(circle, rgba(34,211,238,0.14), transparent 72%);
+    filter: blur(34px); pointer-events: none; z-index: 0;
+  }
+  @keyframes flareMoveA {
     0% { transform: translate(0, 0) scale(1); }
-    100% { transform: translate(35px, -25px) scale(1.08); }
+    100% { transform: translate(45px, 30px) scale(1.08); }
   }
-  .wrap {
+  @keyframes flareMoveB {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(-40px, -35px) scale(1.06); }
+  }
+
+  .app-shell {
     position: relative; z-index: 1;
-    max-width: 1280px; margin: 0 auto; padding: 20px 24px 96px;
+    max-width: 1380px; margin: 0 auto; padding: 14px 20px 88px;
   }
-  .topbar {
-    display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px;
-  }
-  .brand { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 800; }
-  .logo-badge {
-    width: 38px; height: 38px; border-radius: 12px;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    display: grid; place-items: center; font-weight: 900; color: #06080d;
-    box-shadow: 0 0 26px rgba(124,92,255,0.5);
-  }
-  .pill {
-    background: rgba(255,255,255,0.06); border: 1px solid var(--line);
-    padding: 7px 14px; border-radius: 999px; font-size: 12px; color: var(--muted);
-  }
-  .grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 18px; }
-  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
 
-  .card {
-    background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015));
+  /* Верхняя панель в духе After Effects */
+  .ae-header {
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(16, 19, 28, 0.88); backdrop-filter: blur(16px);
+    border: 1px solid var(--line); border-radius: 14px;
+    padding: 10px 16px; margin-bottom: 14px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+  }
+  .ae-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; letter-spacing: 0.4px; }
+  .ae-badge {
+    background: linear-gradient(135deg, var(--ae-blue), var(--ae-violet));
+    color: #fff; font-weight: 900; font-size: 12px; padding: 5px 9px; border-radius: 8px;
+    box-shadow: 0 0 18px rgba(79,124,255,0.45);
+  }
+  .top-tabs { display: flex; gap: 6px; }
+  .top-tab {
+    background: transparent; border: 1px solid transparent; color: var(--muted);
+    padding: 6px 13px; border-radius: 9px; font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: 0.18s;
+  }
+  .top-tab:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .top-tab.active {
+    color: #fff; background: rgba(79,124,255,0.18); border-color: rgba(79,124,255,0.45);
+  }
+  .status-chip {
+    font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px;
+    background: rgba(255,255,255,0.05); border: 1px solid var(--line); color: var(--ae-cyan);
+  }
+
+  /* Рабочее пространство: слева панели настроек, справа композиция 9:16 + таймлайн + лог */
+  .workspace {
+    display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px;
+  }
+  @media (max-width: 1020px) { .workspace { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: linear-gradient(180deg, rgba(22, 27, 40, 0.82), rgba(13, 16, 24, 0.92));
     backdrop-filter: blur(14px);
-    border: 1px solid var(--line); border-radius: 20px; padding: 18px; margin-bottom: 16px;
-    box-shadow: 0 16px 38px rgba(0,0,0,0.48);
+    border: 1px solid var(--line); border-radius: 16px;
+    padding: 14px 16px; margin-bottom: 12px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.42);
+    transition: border-color 0.2s;
   }
-  .card-title { font-size: 16px; font-weight: 700; margin: 0 0 6px; }
-  .card-sub { font-size: 13px; color: var(--muted); margin: 0 0 14px; line-height: 1.45; }
+  .panel:hover { border-color: var(--line-hi); }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
+  }
+  .panel-title { font-size: 13px; font-weight: 700; letter-spacing: 0.3px; color: #f8fafc; }
+  .panel-tag { font-size: 11px; color: var(--muted); }
 
-  .input-line { display: flex; gap: 8px; margin-bottom: 10px; }
-  input[type="text"], select, input[type="number"] {
-    width: 100%; background: #090c13; border: 1px solid var(--line);
-    color: var(--text); border-radius: 12px; padding: 10px 12px; font-size: 13px; outline: none;
+  .tab-view { display: none; animation: fadeIn 0.22s ease; }
+  .tab-view.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .field-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  input[type="text"], input[type="number"], select {
+    width: 100%; background: #090c14; border: 1px solid var(--line);
+    color: var(--text); border-radius: 10px; padding: 8px 11px; font-size: 12.5px; outline: none;
+    transition: border-color 0.18s, box-shadow 0.18s;
   }
-  input:focus, select:focus { border-color: var(--accent); }
+  input:focus, select:focus {
+    border-color: var(--ae-blue); box-shadow: 0 0 0 2px rgba(79,124,255,0.18);
+  }
 
   .btn {
-    background: var(--card-2); border: 1px solid var(--line); color: var(--text);
-    padding: 10px 14px; border-radius: 12px; font-size: 13px; font-weight: 600;
-    cursor: pointer; white-space: nowrap;
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+    padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; transition: 0.16s;
   }
-  .btn:hover { background: #22293f; }
-  .btn-primary {
-    width: 100%; padding: 14px 18px; border: none; border-radius: 14px;
-    background: linear-gradient(135deg, var(--accent), #5b3df5 55%, var(--accent-2));
-    color: #fff; font-size: 15px; font-weight: 800; letter-spacing: 0.4px;
-    cursor: pointer; box-shadow: 0 8px 28px rgba(124,92,255,0.45);
+  .btn:hover { background: #20273b; border-color: rgba(255,255,255,0.18); }
+  .btn-accent {
+    background: linear-gradient(135deg, var(--ae-blue), var(--ae-violet));
+    border: none; color: #fff; font-weight: 700;
   }
+  .btn-render {
+    width: 100%; padding: 12px 16px; border: none; border-radius: 12px;
+    background: linear-gradient(135deg, var(--ae-blue), var(--ae-violet) 60%, var(--ae-cyan));
+    color: #fff; font-size: 14px; font-weight: 800; letter-spacing: 0.5px;
+    cursor: pointer; box-shadow: 0 8px 26px rgba(79,124,255,0.42);
+    transition: transform 0.14s, filter 0.18s;
+  }
+  .btn-render:hover { filter: brightness(1.08); transform: translateY(-1px); }
 
-  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 8px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
+  label.lbl { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   .chip {
-    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
-    background: var(--card-2); border: 1px solid var(--line); color: var(--muted); cursor: pointer;
+    padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); cursor: pointer;
   }
-  .chip.active { background: var(--accent); color: #fff; border-color: transparent; }
+  .chip.active { background: var(--ae-blue); color: #fff; border-color: transparent; }
 
-  .bg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
-  .bg-tile {
-    height: 76px; border-radius: 14px; border: 1px solid var(--line); padding: 10px;
-    display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer;
-    background: linear-gradient(135deg, #1b2236, #101420);
+  .check-line {
+    display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text);
+    padding: 6px 8px; background: rgba(255,255,255,0.025); border: 1px solid var(--line);
+    border-radius: 9px; cursor: pointer;
   }
-  .bg-tile.selected { border-color: var(--accent-2); box-shadow: 0 0 18px rgba(34,211,238,0.25); }
-  .bg-tile span { font-size: 12px; font-weight: 700; }
-  .bg-tile small { font-size: 10px; color: var(--muted); }
+  .check-line input { width: auto; margin: 0; }
 
-  .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
-  .row-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 10px; }
-  label.lbl { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
-
-  .preview-box {
-    width: 240px; height: 426px; margin: 0 auto 14px; border-radius: 22px;
-    border: 2px solid rgba(255,255,255,0.14); overflow: hidden;
-    display: flex; flex-direction: column; position: relative;
-    background: #05070c; box-shadow: 0 18px 44px rgba(0,0,0,0.65);
+  /* Композиция 9:16 с реальными кадрами и слоями */
+  .comp-stage {
+    width: 234px; height: 416px; margin: 0 auto 10px; border-radius: 18px;
+    border: 1.5px solid rgba(114, 137, 255, 0.45);
+    overflow: hidden; position: relative; background: #05070c;
+    box-shadow: 0 18px 42px rgba(0,0,0,0.65), 0 0 28px rgba(79,124,255,0.16);
   }
-  .pv-top {
-    background: linear-gradient(180deg, #1b2438, #111622);
-    display: flex; align-items: center; justify-content: center; text-align: center;
-    padding: 10px; font-size: 12px; font-weight: 700; color: #dbeafe;
+  .layer-top {
+    width: 100%; height: 50%; position: relative; overflow: hidden;
+    background: linear-gradient(180deg, #161e31, #0d121d);
+    display: flex; align-items: center; justify-content: center;
   }
-  .pv-bot {
-    flex: 1; background: linear-gradient(180deg, #0d1320, #16102b);
-    display: flex; align-items: center; justify-content: center; text-align: center;
-    padding: 10px; font-size: 12px; font-weight: 700; color: #a5f3fc;
+  .layer-top img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .layer-bot {
+    width: 100%; flex: 1; position: relative; overflow: hidden;
+    background: linear-gradient(180deg, #0b101b, #141024);
+    display: flex; align-items: center; justify-content: center;
   }
-  .pv-banner {
+  .layer-bot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .layer-ph {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 8px; font-size: 11px; font-weight: 700; color: rgba(226,232,240,0.75);
+    pointer-events: none;
+  }
+  .layer-banner {
     position: absolute; left: 50%; transform: translateX(-50%);
-    background: linear-gradient(90deg, var(--accent), var(--accent-2));
-    color: #06080d; font-weight: 900; font-size: 11px;
-    padding: 5px 14px; border-radius: 999px;
+    background: linear-gradient(90deg, var(--ae-blue), var(--ae-violet));
+    color: #fff; font-weight: 800; font-size: 10.5px;
+    padding: 4px 12px; border-radius: 999px; z-index: 4;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.6); white-space: nowrap;
+  }
+  .layer-hook {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+    background: rgba(8,10,15,0.78); border: 1px solid rgba(255,255,255,0.16);
+    color: #fff; font-weight: 800; font-size: 10px; padding: 3px 9px; border-radius: 7px;
+    z-index: 4; max-width: 92%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .layer-sub {
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+    background: rgba(8,10,15,0.82); border: 1px solid rgba(34,211,238,0.35);
+    color: var(--ae-cyan); font-weight: 700; font-size: 10px; padding: 3px 9px; border-radius: 7px;
+    z-index: 4; max-width: 92%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .safe-guides {
+    position: absolute; inset: 0; pointer-events: none; z-index: 5;
+    border: 1px dashed rgba(34, 211, 238, 0.35); display: none;
+  }
+  .safe-guides.on { display: block; }
+
+  /* Таймлайн-полоса */
+  .timeline-bar {
+    background: #090c14; border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 10px; margin-bottom: 10px;
+  }
+  .prog-track {
+    height: 7px; border-radius: 999px; background: rgba(255,255,255,0.08);
+    overflow: hidden; margin-top: 6px;
+  }
+  .prog-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--ae-blue), var(--ae-cyan));
+    transition: width 0.25s ease;
   }
 
-  .pct-big { font-size: 32px; font-weight: 900; margin: 0; }
-  .pct-sub { font-size: 12px; color: var(--muted); margin: 2px 0 12px; }
-  .step-item {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,0.025);
-    border: 1px solid var(--line); margin-bottom: 7px; font-size: 13px;
-  }
-  .step-dot { width: 10px; height: 10px; border-radius: 50%; background: #334155; }
-  .step-item.done .step-dot { background: var(--ok); }
-  .step-item.active .step-dot { background: var(--accent-2); }
-
-  .log {
-    background: #070a10; border: 1px solid var(--line); border-radius: 12px;
-    padding: 10px; height: 130px; overflow-y: auto;
-    font-family: Consolas, monospace; font-size: 11px; color: #cbd5e1;
+  .log-box {
+    background: #070910; border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 10px; height: 145px; overflow-y: auto;
+    font-family: Consolas, monospace; font-size: 11px; color: #cbd5e1; line-height: 1.42;
   }
 
-  .dock {
-    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
-    background: rgba(15, 19, 30, 0.9); backdrop-filter: blur(18px);
-    border: 1px solid rgba(255,255,255,0.12); border-radius: 20px;
-    padding: 6px 10px; display: flex; gap: 6px; z-index: 20;
+  /* Нижний док */
+  .bottom-dock {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    background: rgba(13, 16, 25, 0.92); backdrop-filter: blur(18px);
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 16px;
+    padding: 5px 8px; display: flex; gap: 4px; z-index: 30;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.65);
   }
-  .dock-btn {
+  .dock-item {
     background: transparent; border: none; color: var(--muted);
-    padding: 8px 16px; border-radius: 14px; font-size: 12px; font-weight: 700; cursor: pointer;
+    padding: 7px 14px; border-radius: 11px; font-size: 12px; font-weight: 700; cursor: pointer;
   }
-  .dock-btn.active { background: rgba(124,92,255,0.22); color: #fff; }
+  .dock-item.active { background: rgba(79,124,255,0.22); color: #fff; }
 </style>
 </head>
 <body>
-  <div class="glow-1"></div>
-  <div class="glow-2"></div>
+  <div class="flare-a"></div>
+  <div class="flare-b"></div>
+  <div class="flare-c"></div>
 
-  <div class="wrap">
-    <div class="topbar">
-      <div class="brand">
-        <div class="logo-badge">V</div>
-        <span>STUDIO <span style="color:var(--muted);font-weight:500;font-size:14px;">// 9:16 Auto Clipper</span></span>
+  <div class="app-shell">
+    <div class="ae-header">
+      <div class="ae-brand">
+        <span class="ae-badge">AE</span>
+        <span>MOTION CUT STUDIO <span style="color:var(--muted);font-weight:500;font-size:12px;">// 9:16 Vertical Pipeline</span></span>
       </div>
-      <div class="pill" id="statusPill">Готово к запуску</div>
+      <div class="top-tabs">
+        <button class="top-tab active" data-tab="tab_main" onclick="switchTab('tab_main')">Композиция</button>
+        <button class="top-tab" data-tab="tab_text" onclick="switchTab('tab_text')">Титры и баннер</button>
+        <button class="top-tab" data-tab="tab_render" onclick="switchTab('tab_render')">Рендер и звук</button>
+      </div>
+      <div class="status-chip" id="statusChip">Готово</div>
     </div>
 
-    <div class="grid">
+    <div class="workspace">
       <div>
-        <div class="card">
-          <div class="card-title">Новый эфир / ролик</div>
-          <div class="card-sub">Ссылка на видео или файл с ПК — нарежем на вертикальные ролики с фоном и баннером.</div>
+        <!-- ВКЛАДКА 1: КОМПОЗИЦИЯ -->
+        <div class="tab-view active" id="tab_main">
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">Источник и папки</span>
+              <span class="panel-tag">Ссылка или локальный файл</span>
+            </div>
 
-          <div class="input-line">
-            <input type="text" id="videoSrc" placeholder="Вставь ссылку на видео или путь к .mp4...">
-            <button class="btn" onclick="pick('video')">Файл</button>
+            <div class="field-row">
+              <input type="text" id="videoSrc" placeholder="Вставь ссылку (YouTube / Shorts / видео) или путь к файлу...">
+              <button class="btn btn-accent" onclick="loadPreviewFromSource()">Показать кадр</button>
+              <button class="btn" onclick="pick('video')">Файл</button>
+            </div>
+
+            <div class="field-row">
+              <input type="text" id="bgFolder" placeholder="Папка с нижними фоновыми видео (.mp4, .mov, .mkv)...">
+              <button class="btn" onclick="pick('bg')">Фоны</button>
+            </div>
+
+            <div class="field-row">
+              <input type="text" id="bannerPath" placeholder="Баннер (.png / .jpg / .webp) — логотип, плашка или промо...">
+              <button class="btn" onclick="pick('banner')">Баннер</button>
+            </div>
+
+            <div class="field-row">
+              <input type="text" id="outFolder" placeholder="Папка сохранения готовых вертикальных роликов...">
+              <button class="btn" onclick="pick('out')">Папка</button>
+            </div>
           </div>
-          <div class="input-line">
-            <input type="text" id="bgFolder" placeholder="Папка с нижними фоновыми видео (.mp4)...">
-            <button class="btn" onclick="pick('bg')">Фоны</button>
-          </div>
-          <div class="input-line">
-            <input type="text" id="bannerPath" placeholder="Баннер (.png) — логотип, плашка или промо...">
-            <button class="btn" onclick="pick('banner')">Баннер</button>
-          </div>
-          <div class="input-line">
-            <input type="text" id="outFolder" placeholder="Папка сохранения готовых роликов...">
-            <button class="btn" onclick="pick('out')">Куда</button>
+
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">Нарезка и нижний фон</span>
+              <span class="panel-tag" id="bgCatLabel">Категория: Все</span>
+            </div>
+
+            <div class="chips" id="catChips">
+              <div class="chip active" onclick="pickCat(this, 'Все')">Все</div>
+              <div class="chip" onclick="pickCat(this, 'Залипательное')">Залипательное</div>
+              <div class="chip" onclick="pickCat(this, 'GTA')">GTA</div>
+              <div class="chip" onclick="pickCat(this, 'Minecraft')">Minecraft</div>
+              <div class="chip" onclick="pickCat(this, 'Subway')">Subway</div>
+              <div class="chip" onclick="pickCat(this, 'Неон')">Неон</div>
+            </div>
+
+            <div class="grid-4">
+              <div>
+                <label class="lbl">Длина клипа (сек)</label>
+                <input type="number" id="clipLen" value="30" min="5" max="180">
+              </div>
+              <div>
+                <label class="lbl">Кол-во клипов</label>
+                <input type="number" id="clipCount" value="5" min="1" max="30">
+              </div>
+              <div>
+                <label class="lbl">Доля фона снизу</label>
+                <select id="bgShare" onchange="syncComp()">
+                  <option value="0.5" selected>50% (половина)</option>
+                  <option value="0.6">60% фон</option>
+                  <option value="0.7">70% фон</option>
+                  <option value="0.35">35% фон</option>
+                </select>
+              </div>
+              <div>
+                <label class="lbl">Поиск моментов</label>
+                <select id="momentMode">
+                  <option value="loud" selected>По громкости</option>
+                  <option value="even">Равномерно</option>
+                  <option value="manual">Свои таймкоды</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div>
+                <label class="lbl">Свои таймкоды (сек)</label>
+                <input type="text" id="customTimes" placeholder="Например: 15, 65, 140">
+              </div>
+              <div>
+                <label class="lbl">Чувствительность пиков</label>
+                <input type="number" id="sensitivity" value="1.0" min="0.4" max="2.5" step="0.1">
+              </div>
+              <div>
+                <label class="lbl">Сдвиг старта (сек)</label>
+                <input type="number" id="offsetSec" value="0" min="-10" max="10" step="1">
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <label class="check-line"><input type="checkbox" id="muteBg" checked> Заглушить звук фона</label>
+              <label class="check-line"><input type="checkbox" id="mirrorBg"> Отзеркалить фон</label>
+              <label class="check-line"><input type="checkbox" id="openOut" checked> Открыть папку после</label>
+            </div>
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-title">Фон снизу, качество и параметры</div>
-          <div class="card-sub">Выбери категорию фона, долю кадра, качество и длину нарезки.</div>
+        <!-- ВКЛАДКА 2: ТИТРЫ И БАННЕР -->
+        <div class="tab-view" id="tab_text">
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">Баннер, хук-заголовок и титры</span>
+              <span class="panel-tag">Стили и безопасные зоны</span>
+            </div>
 
-          <div class="chips" id="catChips">
-            <div class="chip active" onclick="pickCat(this, 'Все')">Все</div>
-            <div class="chip" onclick="pickCat(this, 'Залипательное')">Залипательное</div>
-            <div class="chip" onclick="pickCat(this, 'GTA')">GTA</div>
-            <div class="chip" onclick="pickCat(this, 'Minecraft')">Minecraft</div>
-            <div class="chip" onclick="pickCat(this, 'Subway')">Subway</div>
-          </div>
+            <div class="grid-3">
+              <div>
+                <label class="lbl">Позиция баннера</label>
+                <select id="bannerPos" onchange="syncComp()">
+                  <option value="center" selected>На стыке видео и фона</option>
+                  <option value="top">Сверху</option>
+                  <option value="bottom">Снизу</option>
+                </select>
+              </div>
+              <div>
+                <label class="lbl">Ширина баннера (%)</label>
+                <input type="number" id="bannerScale" value="65" min="20" max="100" onchange="syncComp()">
+              </div>
+              <div>
+                <label class="lbl">Прозрачность баннера</label>
+                <input type="number" id="bannerAlpha" value="1.0" min="0.1" max="1.0" step="0.1">
+              </div>
+            </div>
 
-          <div class="bg-grid">
-            <div class="bg-tile selected" onclick="selectTile(this, 'Спирали и неон')">
-              <span>Спирали и неон</span><small>Залипательное</small>
+            <div class="grid-2">
+              <div>
+                <label class="lbl">Верхний хук / заголовок (превью)</label>
+                <input type="text" id="hookText" value="МОМЕНТ ИЗ ЭФИРА" oninput="syncComp()">
+              </div>
+              <div>
+                <label class="lbl">Нижний титр / подпись (превью)</label>
+                <input type="text" id="subText" value="ПОДПИШИСЬ • ЕЖЕДНЕВНЫЕ НАРЕЗКИ" oninput="syncComp()">
+              </div>
             </div>
-            <div class="bg-tile" onclick="selectTile(this, 'Ночной дрифт')">
-              <span>Ночной дрифт</span><small>GTA</small>
-            </div>
-            <div class="bg-tile" onclick="selectTile(this, 'Паркур')">
-              <span>Паркур</span><small>Minecraft</small>
-            </div>
-          </div>
 
-          <div class="row-3">
-            <div>
-              <label class="lbl">Доля фона снизу</label>
-              <select id="bgShare" onchange="updatePreview()">
-                <option value="0.5" selected>50% (половина)</option>
-                <option value="0.6">60%</option>
-                <option value="0.7">70%</option>
-              </select>
-            </div>
-            <div>
-              <label class="lbl">Позиция баннера</label>
-              <select id="bannerPos" onchange="updatePreview()">
-                <option value="center" selected>На стыке</option>
-                <option value="top">Сверху</option>
-                <option value="bottom">Снизу</option>
-              </select>
-            </div>
-            <div>
-              <label class="lbl">Размер баннера (%)</label>
-              <input type="number" id="bannerScale" value="65" min="25" max="95" onchange="updatePreview()">
+            <div class="grid-3">
+              <label class="check-line"><input type="checkbox" id="showHook" checked onchange="syncComp()"> Показать хук сверху</label>
+              <label class="check-line"><input type="checkbox" id="showSub" checked onchange="syncComp()"> Показать титр снизу</label>
+              <label class="check-line"><input type="checkbox" id="safeGuides" onchange="syncComp()"> Сетка безопасных зон</label>
             </div>
           </div>
-
-          <div class="row-3">
-            <div>
-              <label class="lbl">Длина ролика (сек)</label>
-              <input type="number" id="clipLen" value="30" min="10" max="120">
-            </div>
-            <div>
-              <label class="lbl">Кол-во роликов</label>
-              <input type="number" id="clipCount" value="5" min="1" max="20">
-            </div>
-            <div>
-              <label class="lbl">Качество видео</label>
-              <select id="quality">
-                <option value="1080_high" selected>1080p Высокое</option>
-                <option value="1080_fast">1080p Быстрое</option>
-                <option value="720_fast">720p Лёгкое</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="row-2">
-            <div>
-              <label class="lbl">Поиск моментов</label>
-              <select id="momentMode">
-                <option value="loud" selected>По громкости / пикам</option>
-                <option value="even">Равномерно по видео</option>
-              </select>
-            </div>
-            <div>
-              <label class="lbl">Звук фона</label>
-              <select id="muteBg">
-                <option value="1" selected>Заглушить фон</option>
-                <option value="0">Оставить тихо</option>
-              </select>
-            </div>
-          </div>
-
-          <button class="btn-primary" onclick="runBuild()">▶ НАРЕЗАТЬ РОЛИКИ</button>
         </div>
+
+        <!-- ВКЛАДКА 3: РЕНДЕР И ЗВУК -->
+        <div class="tab-view" id="tab_render">
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">Качество видео, FPS и аудио</span>
+              <span class="panel-tag">H.264 + AAC</span>
+            </div>
+
+            <div class="grid-3">
+              <div>
+                <label class="lbl">Разрешение кадра</label>
+                <select id="resPreset">
+                  <option value="1080x1920" selected>1080×1920 (Full HD)</option>
+                  <option value="720x1280">720×1280 (HD)</option>
+                  <option value="540x960">540×960 (Быстро)</option>
+                </select>
+              </div>
+              <div>
+                <label class="lbl">Частота кадров (FPS)</label>
+                <select id="fpsVal">
+                  <option value="30" selected>30 FPS</option>
+                  <option value="60">60 FPS</option>
+                  <option value="24">24 FPS</option>
+                </select>
+              </div>
+              <div>
+                <label class="lbl">Качество CRF (меньше = чётче)</label>
+                <input type="number" id="crfVal" value="20" min="15" max="30">
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div>
+                <label class="lbl">Пресет кодировщика</label>
+                <select id="x264Preset">
+                  <option value="veryfast" selected>veryfast (баланс)</option>
+                  <option value="ultrafast">ultrafast (макс. скорость)</option>
+                  <option value="fast">fast</option>
+                  <option value="medium">medium (качество)</option>
+                </select>
+              </div>
+              <div>
+                <label class="lbl">Битрейт звука</label>
+                <select id="audioBitrate">
+                  <option value="192k" selected>192 kbps</option>
+                  <option value="128k">128 kbps</option>
+                  <option value="256k">256 kbps</option>
+                </select>
+              </div>
+              <div>
+                <label class="lbl">Префикс файлов</label>
+                <input type="text" id="filePrefix" value="ae_short">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn-render" id="renderBtn" onclick="startRender()">▶ НАРЕЗАТЬ РОЛИКИ 9:16</button>
       </div>
 
+      <!-- ПРАВАЯ КОЛОНКА: КОМПОЗИЦИЯ 9:16 + ТАЙМЛАЙН + ЛОГ -->
       <div>
-        <div class="card">
-          <div class="card-title">Превью 9:16 и ход сборки</div>
-          <div class="card-sub" id="previewCaption">Верх 50% • Низ 50% • Баннер: center</div>
-
-          <div class="preview-box">
-            <div class="pv-top" id="pvTop" style="height:50%;">ВИДЕО СВЕРХУ</div>
-            <div class="pv-bot" id="pvBot">ФОН СНИЗУ</div>
-            <div class="pv-banner" id="pvBanner" style="top:46%;">БАННЕР</div>
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title">Композиция 9:16</span>
+            <span class="panel-tag" id="compInfo">50% верх / 50% низ</span>
           </div>
 
-          <div class="pct-big" id="pctText">0%</div>
-          <div class="pct-sub" id="pctSub">Ожидание запуска</div>
+          <div class="comp-stage" id="compStage">
+            <div class="layer-top" id="layerTop">
+              <img id="imgTop" src="" alt="" style="display:none;">
+              <div class="layer-ph" id="phTop">ВИДЕО СВЕРХУ<br>Вставь ссылку и нажми «Показать кадр»</div>
+            </div>
+            <div class="layer-bot" id="layerBot">
+              <img id="imgBot" src="" alt="" style="display:none;">
+              <div class="layer-ph" id="phBot">НИЖНИЙ ФОН<br>Выбери папку с видео</div>
+            </div>
+            <div class="layer-hook" id="layerHook">МОМЕНТ ИЗ ЭФИРА</div>
+            <div class="layer-banner" id="layerBanner">БАННЕР</div>
+            <div class="layer-sub" id="layerSub">ПОДПИШИСЬ • ЕЖЕДНЕВНЫЕ НАРЕЗКИ</div>
+            <div class="safe-guides" id="safeGuidesBox"></div>
+          </div>
 
-          <div class="step-item" id="st_dl"><span>Источник / поток</span><div class="step-dot"></div></div>
-          <div class="step-item" id="st_snd"><span>Анализ звука</span><div class="step-dot"></div></div>
-          <div class="step-item" id="st_find"><span>Поиск моментов</span><div class="step-dot"></div></div>
-          <div class="step-item" id="st_cut"><span>Нарезка и сборка 9:16</span><div class="step-dot"></div></div>
+          <div class="timeline-bar">
+            <div style="display:flex;justify-content:space-between;font-size:12px;">
+              <span id="stageLabel" style="font-weight:700;">Ожидание запуска</span>
+              <span id="pctLabel" style="color:var(--ae-cyan);font-weight:800;">0%</span>
+            </div>
+            <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+          </div>
         </div>
 
-        <div class="card">
-          <div class="card-title">Лог</div>
-          <div class="log" id="logBox"></div>
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title">Консоль рендера</span>
+            <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="clearLog()">Очистить</button>
+          </div>
+          <div class="log-box" id="logBox"></div>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="dock">
-    <button class="dock-btn active" onclick="setTab(this)">Эфиры</button>
-    <button class="dock-btn" onclick="setTab(this)">Готовые</button>
-    <button class="dock-btn" onclick="setTab(this)">Баннеры</button>
-    <button class="dock-btn" onclick="setTab(this)">Настройки</button>
+  <div class="bottom-dock">
+    <button class="dock-item active" onclick="switchTab('tab_main', this)">Композиция</button>
+    <button class="dock-item" onclick="switchTab('tab_text', this)">Титры и баннер</button>
+    <button class="dock-item" onclick="switchTab('tab_render', this)">Рендер и звук</button>
   </div>
 
 <script>
-  let selectedBgName = "Спирали и неон";
+  let selectedCat = "Все";
 
   function appendLog(msg) {
-    const box = document.getElementById("logBox");
-    box.innerHTML += msg + "<br>";
-    box.scrollTop = box.scrollHeight;
+    const el = document.getElementById("logBox");
+    el.innerHTML += msg + "<br>";
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function clearLog() {
+    document.getElementById("logBox").innerHTML = "";
+  }
+
+  function switchTab(tabId, dockEl) {
+    document.querySelectorAll(".tab-view").forEach(v => v.classList.remove("active"));
+    document.getElementById(tabId).classList.add("active");
+    document.querySelectorAll(".top-tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tabId));
+    if (dockEl) {
+      document.querySelectorAll(".dock-item").forEach(d => d.classList.remove("active"));
+      dockEl.classList.add("active");
+    }
   }
 
   function pickCat(el, cat) {
     document.querySelectorAll("#catChips .chip").forEach(c => c.classList.remove("active"));
     el.classList.add("active");
-    appendLog("Категория фонов: " + cat);
+    selectedCat = cat;
+    document.getElementById("bgCatLabel").innerText = "Категория: " + cat;
+    appendLog("Выбрана категория фонов: " + cat);
   }
 
-  function selectTile(el, name) {
-    document.querySelectorAll(".bg-tile").forEach(t => t.classList.remove("selected"));
-    el.classList.add("selected");
-    selectedBgName = name;
-    updatePreview();
-  }
-
-  function setTab(el) {
-    document.querySelectorAll(".dock-btn").forEach(b => b.classList.remove("active"));
-    el.classList.add("active");
-  }
-
-  function updatePreview() {
+  function syncComp() {
     const share = parseFloat(document.getElementById("bgShare").value || "0.5");
     const topPct = Math.round((1 - share) * 100);
+    const botPct = Math.round(share * 100);
+
+    document.getElementById("layerTop").style.height = topPct + "%";
+    document.getElementById("compInfo").innerText = `${topPct}% верх / ${botPct}% низ`;
+
     const pos = document.getElementById("bannerPos").value;
     const scale = parseInt(document.getElementById("bannerScale").value || "65", 10);
+    const bnr = document.getElementById("layerBanner");
+    bnr.style.maxWidth = Math.min(94, Math.max(25, scale)) + "%";
 
-    document.getElementById("pvTop").style.height = topPct + "%";
-    const bnr = document.getElementById("pvBanner");
-    bnr.style.width = Math.min(92, Math.max(30, scale)) + "%";
-    bnr.style.textAlign = "center";
+    if (pos === "top") {
+      bnr.style.top = "38px";
+      bnr.style.bottom = "auto";
+    } else if (pos === "bottom") {
+      bnr.style.top = "auto";
+      bnr.style.bottom = "38px";
+    } else {
+      bnr.style.top = (topPct * 4.16 - 12) + "px";
+      bnr.style.bottom = "auto";
+    }
 
-    if (pos === "top") { bnr.style.top = "14px"; }
-    else if (pos === "bottom") { bnr.style.top = "378px"; }
-    else { bnr.style.top = (topPct * 4.26 - 14) + "px"; }
+    const hook = document.getElementById("layerHook");
+    hook.style.display = document.getElementById("showHook").checked ? "block" : "none";
+    hook.innerText = document.getElementById("hookText").value || "ЗАГОЛОВОК";
 
-    document.getElementById("previewCaption").innerText =
-      `Верх ${topPct}% • Низ ${Math.round(share*100)}% (${selectedBgName}) • Баннер: ${pos}`;
+    const sub = document.getElementById("layerSub");
+    sub.style.display = document.getElementById("showSub").checked ? "block" : "none";
+    sub.innerText = document.getElementById("subText").value || "ТИТР";
+
+    document.getElementById("safeGuidesBox").classList.toggle("on", document.getElementById("safeGuides").checked);
   }
 
   async function pick(kind) {
     const r = await fetch("/api/pick?kind=" + encodeURIComponent(kind));
     const data = await r.json();
     if (!data.path) return;
-    if (kind === "video") document.getElementById("videoSrc").value = data.path;
-    if (kind === "bg") document.getElementById("bgFolder").value = data.path;
-    if (kind === "banner") document.getElementById("bannerPath").value = data.path;
-    if (kind === "out") document.getElementById("outFolder").value = data.path;
+    if (kind === "video") {
+      document.getElementById("videoSrc").value = data.path;
+      loadPreviewFromSource();
+    } else if (kind === "bg") {
+      document.getElementById("bgFolder").value = data.path;
+      loadPreviewFromSource();
+    } else if (kind === "banner") {
+      document.getElementById("bannerPath").value = data.path;
+    } else if (kind === "out") {
+      document.getElementById("outFolder").value = data.path;
+    }
   }
 
-  async function runBuild() {
-    const payload = {
+  async function loadPreviewFromSource() {
+    const src = document.getElementById("videoSrc").value.trim();
+    const bg = document.getElementById("bgFolder").value.trim();
+    appendLog("Загружаю кадр превью...");
+    await fetch("/api/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ videoSrc: src, bgFolder: bg })
+    });
+  }
+
+  function collectConfig() {
+    return {
       videoSrc: document.getElementById("videoSrc").value.trim(),
       bgFolder: document.getElementById("bgFolder").value.trim(),
       bannerPath: document.getElementById("bannerPath").value.trim(),
       outFolder: document.getElementById("outFolder").value.trim(),
-      bgShare: parseFloat(document.getElementById("bgShare").value || "0.5"),
-      bannerPos: document.getElementById("bannerPos").value,
-      bannerScale: parseInt(document.getElementById("bannerScale").value || "65", 10),
+      bgCat: selectedCat,
       clipLen: parseInt(document.getElementById("clipLen").value || "30", 10),
       clipCount: parseInt(document.getElementById("clipCount").value || "5", 10),
-      quality: document.getElementById("quality").value,
-      momentMode: document.getElementById("momentMode").value
+      bgShare: parseFloat(document.getElementById("bgShare").value || "0.5"),
+      momentMode: document.getElementById("momentMode").value,
+      customTimes: document.getElementById("customTimes").value.trim(),
+      sensitivity: parseFloat(document.getElementById("sensitivity").value || "1.0"),
+      offsetSec: parseFloat(document.getElementById("offsetSec").value || "0"),
+      muteBg: document.getElementById("muteBg").checked,
+      mirrorBg: document.getElementById("mirrorBg").checked,
+      openOut: document.getElementById("openOut").checked,
+      bannerPos: document.getElementById("bannerPos").value,
+      bannerScale: parseInt(document.getElementById("bannerScale").value || "65", 10),
+      bannerAlpha: parseFloat(document.getElementById("bannerAlpha").value || "1.0"),
+      resPreset: document.getElementById("resPreset").value,
+      fpsVal: parseInt(document.getElementById("fpsVal").value || "30", 10),
+      crfVal: parseInt(document.getElementById("crfVal").value || "20", 10),
+      x264Preset: document.getElementById("x264Preset").value,
+      audioBitrate: document.getElementById("audioBitrate").value,
+      filePrefix: document.getElementById("filePrefix").value.trim() || "ae_short"
     };
+  }
+
+  async function startRender() {
+    const cfg = collectConfig();
     await fetch("/api/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(cfg)
     });
   }
 
-  async function pollState() {
+  async function poll() {
     try {
       const r = await fetch("/api/state");
       const s = await r.json();
-      document.getElementById("statusPill").innerText = s.status;
-      document.getElementById("pctText").innerText = s.pct + "%";
-      document.getElementById("pctSub").innerText = s.sub;
-      for (const k of ["st_dl", "st_snd", "st_find", "st_cut"]) {
-        const el = document.getElementById(k);
-        el.classList.remove("done", "active");
-        if (s.steps[k]) el.classList.add(s.steps[k]);
+      document.getElementById("statusChip").innerText = s.status;
+      document.getElementById("stageLabel").innerText = s.stage;
+      document.getElementById("pctLabel").innerText = s.pct + "%";
+      document.getElementById("progFill").style.width = s.pct + "%";
+
+      if (s.topImg) {
+        const it = document.getElementById("imgTop");
+        it.src = "/preview_top.jpg?t=" + s.topImg;
+        it.style.display = "block";
+        document.getElementById("phTop").style.display = "none";
       }
+      if (s.botImg) {
+        const ib = document.getElementById("imgBot");
+        ib.src = "/preview_bot.jpg?t=" + s.botImg;
+        ib.style.display = "block";
+        document.getElementById("phBot").style.display = "none";
+      }
+
       if (s.logs && s.logs.length) {
         document.getElementById("logBox").innerHTML = s.logs.join("<br>");
       }
@@ -533,13 +835,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
   }
 
   window.addEventListener("DOMContentLoaded", async () => {
-    updatePreview();
+    syncComp();
     const r = await fetch("/api/state");
     const s = await r.json();
     if (s.outFolder && !document.getElementById("outFolder").value) {
       document.getElementById("outFolder").value = s.outFolder;
     }
-    setInterval(pollState, 600);
+    setInterval(poll, 550);
   });
 </script>
 </body>
@@ -547,48 +849,135 @@ HTML_PAGE = r"""<!DOCTYPE html>
 """
 
 
-class AppState:
-    def __init__(self, tk_root):
+class StudioState:
+    def __init__(self, tk_root, temp_dir):
         self.tk_root = tk_root
-        self.status = "Готово к запуску"
+        self.temp_dir = temp_dir
+        self.status = "Готово"
+        self.stage = "Ожидание запуска"
         self.pct = 0
-        self.sub = "Ожидание запуска"
-        self.steps = {"st_dl": "", "st_snd": "", "st_find": "", "st_cut": ""}
         self.logs = []
-        self.out_folder = os.path.join(os.path.expanduser("~"), "Desktop", "VerticalClips_Studio")
+        self.out_folder = os.path.join(os.path.expanduser("~"), "Desktop", "AE_Vertical_Clips")
+        self.top_img_ver = ""
+        self.bot_img_ver = ""
         self.running = False
 
     def log(self, msg):
-        self.logs.append(str(msg))
+        ts = time.strftime("%H:%M:%S")
+        self.logs.append(f"[{ts}] {msg}")
 
     def to_dict(self):
         return {
             "status": self.status,
+            "stage": self.stage,
             "pct": self.pct,
-            "sub": self.sub,
-            "steps": self.steps,
-            "logs": self.logs[-120:],
+            "logs": self.logs[-160:],
             "outFolder": self.out_folder,
+            "topImg": self.top_img_ver,
+            "botImg": self.bot_img_ver,
         }
 
 
-def run_cut_job(state: AppState, cfg: dict):
+def resolve_video_source(state: StudioState, raw_src: str):
+    src = (raw_src or "").strip()
+    if not src:
+        return None
+    if os.path.exists(src):
+        return src
+    if src.startswith("http://") or src.startswith("https://"):
+        ytdlp = get_ytdlp_path()
+        ff, _ = get_ffmpeg_paths()
+        if ytdlp:
+            state.log("Получаю ссылку потока через yt-dlp...")
+            res = subprocess.run(
+                [ytdlp, "-g", "-f", "best[ext=mp4]/best", "--no-warnings", src],
+                capture_output=True, text=True, timeout=35
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                stream_url = res.stdout.strip().splitlines()[0]
+                state.log("Поток получен успешно.")
+                return stream_url
+            else:
+                # Запасной путь: пробуем скачать короткий/исходный mp4 во временную папку
+                state.log("Пробую скачать ролик через yt-dlp...")
+                dl_out = os.path.join(state.temp_dir, "downloaded_src.mp4")
+                cmd_dl = [ytdlp, "-f", "best[ext=mp4]/best", "--no-warnings", "-o", dl_out, src]
+                if ff:
+                    cmd_dl.extend(["--ffmpeg-location", os.path.dirname(ff)])
+                r2 = subprocess.run(cmd_dl, capture_output=True, text=True, timeout=180)
+                if os.path.exists(dl_out) and os.path.getsize(dl_out) > 1024:
+                    return dl_out
+                err_txt = (r2.stderr or res.stderr or "").strip().splitlines()
+                if err_txt:
+                    state.log(f"[yt-dlp] {err_txt[-1]}")
+        else:
+            state.log("[Предупреждение] yt-dlp не найден — пробую открыть ссылку напрямую через FFmpeg.")
+        return src
+    return None
+
+
+def capture_frame_jpg(media_ref, out_jpg, ff_bin, w=480, h=480, seek=5.0):
+    if not media_ref or not ff_bin:
+        return False
+    cmd = [
+        ff_bin, "-y",
+        "-ss", str(max(0.0, seek)),
+        "-i", media_ref,
+        "-frames:v", "1",
+        "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}",
+        "-q:v", "3",
+        out_jpg
+    ]
+    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+    return os.path.exists(out_jpg) and os.path.getsize(out_jpg) > 500
+
+
+def update_previews_worker(state: StudioState, raw_src: str, bg_folder: str):
+    ff, _ = get_ffmpeg_paths()
+    if not ff:
+        state.log("[Ошибка] Не найден ffmpeg.exe.")
+        return
+
+    if raw_src:
+        ref = resolve_video_source(state, raw_src)
+        top_path = os.path.join(state.temp_dir, "preview_top.jpg")
+        ok = capture_frame_jpg(ref, top_path, ff, w=480, h=480, seek=6.0) or capture_frame_jpg(ref, top_path, ff, w=480, h=480, seek=0.0)
+        if ok:
+            state.top_img_ver = str(time.time())
+            state.log("Кадр верхнего видео обновлён.")
+        else:
+            state.log("Не удалось вытащить кадр из источника — проверь ссылку или файл.")
+
+    if bg_folder and os.path.isdir(bg_folder):
+        bgs = (
+            glob.glob(os.path.join(bg_folder, "*.mp4"))
+            + glob.glob(os.path.join(bg_folder, "*.mov"))
+            + glob.glob(os.path.join(bg_folder, "*.mkv"))
+        )
+        if bgs:
+            bot_path = os.path.join(state.temp_dir, "preview_bot.jpg")
+            if capture_frame_jpg(random.choice(bgs), bot_path, ff, w=480, h=480, seek=2.0):
+                state.bot_img_ver = str(time.time())
+                state.log("Кадр нижнего фона обновлён.")
+
+
+def run_render_worker(state: StudioState, cfg: dict):
     if state.running:
+        state.log("Задача уже выполняется.")
         return
     state.running = True
     try:
-        state.status = "В работе"
-        state.steps = {"st_dl": "active", "st_snd": "", "st_find": "", "st_cut": ""}
-        state.pct = 10
-        state.sub = "Подготовка источника..."
+        state.status = "Рендер"
+        state.pct = 5
+        state.stage = "Проверка источников..."
 
-        src = cfg.get("videoSrc", "")
-        bg_dir = cfg.get("bgFolder", "")
-        out_dir = cfg.get("outFolder", "") or state.out_folder
-        banner = cfg.get("bannerPath", "")
+        raw_src = cfg.get("videoSrc", "").strip()
+        bg_dir = cfg.get("bgFolder", "").strip()
+        out_dir = cfg.get("outFolder", "").strip() or state.out_folder
+        banner = cfg.get("bannerPath", "").strip()
 
-        if not src:
-            state.log("[Ошибка] Укажи ссылку или путь к видео.")
+        if not raw_src:
+            state.log("[Ошибка] Вставь ссылку на видео или выбери файл.")
             return
         if not bg_dir or not os.path.isdir(bg_dir):
             state.log("[Ошибка] Выбери папку с нижними фоновыми видео.")
@@ -600,58 +989,62 @@ def run_cut_job(state: AppState, cfg: dict):
             + glob.glob(os.path.join(bg_dir, "*.mkv"))
         )
         if not bgs:
-            state.log("[Ошибка] В папке фонов нет видеофайлов.")
+            state.log("[Ошибка] В выбранной папке фонов нет видеофайлов (.mp4/.mov/.mkv).")
             return
 
         ff, fp = get_ffmpeg_paths()
         if not ff or not fp:
-            state.log("[Ошибка] Не найден ffmpeg.exe / ffprobe.exe.")
+            state.log("[Ошибка] Не найден ffmpeg.exe или ffprobe.exe.")
             return
 
-        media_ref = src
-        if not os.path.exists(src) and (src.startswith("http://") or src.startswith("https://")):
-            ytdlp = shutil.which("yt-dlp")
-            if ytdlp:
-                state.log("Получаю поток через yt-dlp...")
-                res = subprocess.run([ytdlp, "-g", "-f", "best[ext=mp4]/best", src], capture_output=True, text=True, timeout=30)
-                if res.returncode == 0 and res.stdout.strip():
-                    media_ref = res.stdout.strip().splitlines()[0]
+        media_ref = resolve_video_source(state, raw_src)
+        if not media_ref:
+            state.log("[Ошибка] Не удалось подготовить источник видео.")
+            return
 
-        state.steps["st_dl"] = "done"
-        state.steps["st_snd"] = "active"
-        state.pct = 25
-        state.sub = "Анализ звука..."
+        top_path = os.path.join(state.temp_dir, "preview_top.jpg")
+        if capture_frame_jpg(media_ref, top_path, ff, w=480, h=480, seek=6.0):
+            state.top_img_ver = str(time.time())
 
         clip_len = max(5, int(cfg.get("clipLen", 30)))
         clip_count = max(1, int(cfg.get("clipCount", 5)))
+        mode = cfg.get("momentMode", "loud")
+        sens = float(cfg.get("sensitivity", 1.0))
+        offset = float(cfg.get("offsetSec", 0.0))
 
-        state.steps["st_snd"] = "done"
-        state.steps["st_find"] = "active"
-        state.pct = 40
-        state.sub = "Поиск моментов..."
+        state.pct = 20
+        state.stage = "Поиск моментов..."
+        state.log("Анализирую таймкоды...")
 
-        if cfg.get("momentMode") == "even":
-            dur = get_duration(media_ref, fp)
-            if dur <= clip_len or clip_count <= 1:
+        if mode == "manual" and cfg.get("customTimes"):
+            parts = [p.strip() for p in cfg.get("customTimes").split(",")]
+            moments = []
+            for p in parts:
+                try:
+                    moments.append(max(0.0, float(p)))
+                except ValueError:
+                    pass
+            if not moments:
                 moments = [0.0]
-            else:
-                step = (dur - clip_len) / (clip_count - 1)
-                moments = [round(i * step, 2) for i in range(clip_count)]
+        elif mode == "even":
+            moments = find_moments_even(media_ref, fp, clip_len=clip_len, top_n=clip_count, offset_sec=offset)
         else:
-            moments = find_moments_energy(media_ref, ff, fp, clip_len=clip_len, top_n=clip_count)
+            moments = find_moments_energy(media_ref, ff, fp, clip_len=clip_len, top_n=clip_count, sensitivity=sens, offset_sec=offset)
 
-        state.steps["st_find"] = "done"
-        state.steps["st_cut"] = "active"
-        state.log(f"Найдено моментов: {len(moments)} -> {[int(m) for m in moments]}")
-
+        state.log(f"Таймкоды старта (сек): {moments}")
         os.makedirs(out_dir, exist_ok=True)
-        q = cfg.get("quality", "1080_high")
-        if q == "720_fast":
-            out_w, out_h, crf, preset = 720, 1280, "24", "veryfast"
-        elif q == "1080_fast":
-            out_w, out_h, crf, preset = 1080, 1920, "22", "veryfast"
-        else:
-            out_w, out_h, crf, preset = 1080, 1920, "19", "fast"
+
+        res_str = cfg.get("resPreset", "1080x1920")
+        try:
+            out_w, out_h = [int(x) for x in res_str.split("x")]
+        except Exception:
+            out_w, out_h = 1080, 1920
+
+        fps = max(15, min(60, int(cfg.get("fpsVal", 30))))
+        crf = max(15, min(32, int(cfg.get("crfVal", 20))))
+        preset = cfg.get("x264Preset", "veryfast")
+        abit = cfg.get("audioBitrate", "192k")
+        prefix = cfg.get("filePrefix", "ae_short")
 
         share = max(0.25, min(0.75, float(cfg.get("bgShare", 0.5))))
         bot_h = int(out_h * share)
@@ -663,32 +1056,46 @@ def run_cut_job(state: AppState, cfg: dict):
             bg = random.choice(bgs)
             bg_dur = get_duration(bg, fp)
             bg_start = random.uniform(0, max(0.0, bg_dur - clip_len - 1)) if bg_dur > clip_len + 1 else 0.0
-            out_file = os.path.join(out_dir, f"clip_{idx:02d}.mp4")
 
-            state.log(f"[{idx}/{total}] Сборка {os.path.basename(out_file)}...")
+            bot_path = os.path.join(state.temp_dir, "preview_bot.jpg")
+            if capture_frame_jpg(bg, bot_path, ff, w=480, h=480, seek=bg_start + 1.0):
+                state.bot_img_ver = str(time.time())
+
+            out_file = os.path.join(out_dir, f"{prefix}_{idx:02d}.mp4")
+            state.stage = f"Рендер ролика {idx}/{total}..."
+            state.log(f"[{idx}/{total}] Собираю {os.path.basename(out_file)} ({out_w}x{out_h}, {fps}fps)...")
+
+            bot_vf = f"scale={out_w}:{bot_h}:force_original_aspect_ratio=increase,crop={out_w}:{bot_h},fps={fps}"
+            if cfg.get("mirrorBg"):
+                bot_vf += ",hflip"
 
             fc = (
-                f"[0:v]scale={out_w}:{top_h}:force_original_aspect_ratio=increase,crop={out_w}:{top_h}[top];"
-                f"[1:v]scale={out_w}:{bot_h}:force_original_aspect_ratio=increase,crop={out_w}:{bot_h}[bot];"
+                f"[0:v]scale={out_w}:{top_h}:force_original_aspect_ratio=increase,crop={out_w}:{top_h},fps={fps}[top];"
+                f"[1:v]{bot_vf}[bot];"
                 f"[top][bot]vstack=inputs=2[base]"
             )
+
             cmd = [
                 ff, "-y",
                 "-ss", str(start_sec), "-t", str(clip_len), "-i", media_ref,
-                "-ss", str(bg_start), "-t", str(clip_len), "-i", bg
+                "-stream_loop", "-1", "-ss", str(bg_start), "-t", str(clip_len), "-i", bg
             ]
 
             if banner and os.path.exists(banner):
-                bw = int(out_w * max(0.25, min(0.95, int(cfg.get("bannerScale", 65)) / 100.0)))
-                pos = cfg.get("bannerPos", "center")
-                if pos == "top":
+                bw = int(out_w * max(0.2, min(1.0, int(cfg.get("bannerScale", 65)) / 100.0)))
+                alpha = max(0.1, min(1.0, float(cfg.get("bannerAlpha", 1.0))))
+                bpos = cfg.get("bannerPos", "center")
+                if bpos == "top":
                     y_expr = "110"
-                elif pos == "bottom":
-                    y_expr = "H-h-160"
+                elif bpos == "bottom":
+                    y_expr = "H-h-170"
                 else:
                     y_expr = f"{top_h}-h/2"
                 cmd.extend(["-i", banner])
-                fc += f";[2:v]scale={bw}:-1[bnr];[base][bnr]overlay=(W-w)/2:{y_expr}[outv]"
+                fc += (
+                    f";[2:v]scale={bw}:-1,format=rgba,colorchannelmixer=aa={alpha:.2f}[bnr];"
+                    f"[base][bnr]overlay=(W-w)/2:{y_expr}[outv]"
+                )
                 vmap = "[outv]"
             else:
                 vmap = "[base]"
@@ -697,58 +1104,99 @@ def run_cut_job(state: AppState, cfg: dict):
                 "-filter_complex", fc,
                 "-map", vmap,
                 "-map", "0:a?",
-                "-c:v", "libx264", "-preset", preset, "-crf", crf,
-                "-c:a", "aac", "-b:a", "192k",
+                "-c:v", "libx264", "-preset", preset, "-crf", str(crf),
+                "-pix_fmt", "yuv420p",
+                "-movflags", "+faststart",
+                "-c:a", "aac", "-b:a", abit,
                 "-shortest",
                 out_file
             ])
-            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            state.pct = 40 + int((idx / total) * 60)
-            state.sub = f"Готово {idx} из {total}"
 
-        state.steps["st_cut"] = "done"
+            proc = subprocess.run(cmd, capture_output=True, text=True)
+            if proc.returncode != 0 or not os.path.exists(out_file) or os.path.getsize(out_file) < 1024:
+                err_lines = (proc.stderr or "").strip().splitlines()
+                err_msg = err_lines[-1] if err_lines else "Неизвестная ошибка FFmpeg"
+                state.log(f"[Ошибка клипа {idx}] {err_msg}")
+            else:
+                state.log(f"[OK] Готово: {os.path.basename(out_file)}")
+
+            state.pct = 20 + int((idx / total) * 80)
+
         state.pct = 100
-        state.sub = "Все ролики собраны!"
+        state.stage = "Сборка завершена"
         state.status = "Готово"
-        state.log(f"ГОТОВО! Сохранено в: {out_dir}")
+        state.log(f"Все готовые ролики в папке: {out_dir}")
+
+        if cfg.get("openOut") and os.path.isdir(out_dir):
+            try:
+                os.startfile(out_dir)
+            except Exception:
+                pass
     except Exception as e:
-        state.log(f"[Ошибка] {e}")
+        state.status = "Ошибка"
+        state.log(f"[Критическая ошибка] {e}")
     finally:
         state.running = False
 
 
-def make_handler(state: AppState):
+def make_handler(state: StudioState):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
             return
 
         def _send_json(self, obj, code=200):
-            body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
-            self.wfile.write(body)
+            self.wfile.write(raw)
+
+        def _send_file(self, path, mime):
+            if not os.path.exists(path):
+                self.send_response(404)
+                self.end_headers()
+                return
+            with open(path, "rb") as f:
+                data = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
 
         def do_GET(self):
             parsed = urlparse(self.path)
             if parsed.path == "/api/state":
                 self._send_json(state.to_dict())
                 return
+            if parsed.path == "/preview_top.jpg":
+                self._send_file(os.path.join(state.temp_dir, "preview_top.jpg"), "image/jpeg")
+                return
+            if parsed.path == "/preview_bot.jpg":
+                self._send_file(os.path.join(state.temp_dir, "preview_bot.jpg"), "image/jpeg")
+                return
             if parsed.path == "/api/pick":
-                qs = dict(q.split("=", 1) for q in parsed.query.split("&") if "=" in q)
-                kind = qs.get("kind", "video")
+                qs = parse_qs(parsed.query)
+                kind = qs.get("kind", ["video"])[0]
                 chosen = ""
                 if kind == "video":
-                    chosen = filedialog.askopenfilename(parent=state.tk_root, filetypes=[("Video", "*.mp4 *.mov *.mkv *.avi *.webm")]) or ""
+                    chosen = filedialog.askopenfilename(
+                        parent=state.tk_root,
+                        filetypes=[("Video", "*.mp4 *.mov *.mkv *.avi *.webm")]
+                    ) or ""
                 elif kind == "banner":
-                    chosen = filedialog.askopenfilename(parent=state.tk_root, filetypes=[("Images", "*.png *.jpg *.jpeg *.webp")]) or ""
+                    chosen = filedialog.askopenfilename(
+                        parent=state.tk_root,
+                        filetypes=[("Images", "*.png *.jpg *.jpeg *.webp")]
+                    ) or ""
                 elif kind in ("bg", "out"):
                     chosen = filedialog.askdirectory(parent=state.tk_root) or ""
                 self._send_json({"path": chosen})
                 return
 
-            html = HTML_PAGE.encode("utf-8")
+            html = HTML_AE_STUDIO.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(html)))
@@ -757,13 +1205,24 @@ def make_handler(state: AppState):
 
         def do_POST(self):
             parsed = urlparse(self.path)
-            if parsed.path == "/api/start":
-                length = int(self.headers.get("Content-Length", "0"))
-                raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
-                cfg = json.loads(raw or "{}")
-                threading.Thread(target=run_cut_job, args=(state, cfg), daemon=True).start()
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
+            data = json.loads(raw or "{}")
+
+            if parsed.path == "/api/preview":
+                threading.Thread(
+                    target=update_previews_worker,
+                    args=(state, data.get("videoSrc", ""), data.get("bgFolder", "")),
+                    daemon=True
+                ).start()
                 self._send_json({"ok": True})
                 return
+
+            if parsed.path == "/api/start":
+                threading.Thread(target=run_render_worker, args=(state, data), daemon=True).start()
+                self._send_json({"ok": True})
+                return
+
             self._send_json({"ok": False}, code=404)
 
     return Handler
@@ -772,27 +1231,28 @@ def make_handler(state: AppState):
 def main():
     tk_root = tk.Tk()
     tk_root.withdraw()
-    state = AppState(tk_root)
+    temp_dir = tempfile.mkdtemp(prefix="ae_cut_studio_")
+    state = StudioState(tk_root, temp_dir)
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(state))
     port = server.server_address[1]
     url = f"http://127.0.0.1:{port}"
-    profile_dir = os.path.join(os.path.expanduser("~"), "AppData", "Local", "VerticalCutStudio", "app_profile")
+    profile_dir = os.path.join(os.path.expanduser("~"), "AppData", "Local", "AECutStudio", "profile")
 
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    opened_app = open_app_window(url, profile_dir)
-    state.log("Запущено как отдельное окно приложения." if opened_app else f"Открыто в браузере: {url}")
+    open_app_window(url, profile_dir)
+    state.log("AE Motion Cut Studio запущена.")
 
     ctrl = tk.Toplevel(tk_root)
-    ctrl.title("STUDIO // Модуль программы")
-    ctrl.geometry("360x145")
-    ctrl.configure(bg="#101420")
-    tk.Label(ctrl, text="STUDIO запущена в режиме окна", bg="#101420", fg="#f8fafc", font=("Segoe UI", 11, "bold")).pack(pady=(16, 4))
-    tk.Label(ctrl, text="Закрой это окно, чтобы остановить движок.", bg="#101420", fg="#94a3b8", font=("Segoe UI", 9)).pack()
+    ctrl.title("AE CUT // Процесс")
+    ctrl.geometry("350x135")
+    ctrl.configure(bg="#10131c")
+    tk.Label(ctrl, text="AE CUT STUDIO активна", bg="#10131c", fg="#eef2ff", font=("Segoe UI", 11, "bold")).pack(pady=(14, 4))
+    tk.Label(ctrl, text="Закрой это окно, чтобы завершить работу.", bg="#10131c", fg="#8b95b0", font=("Segoe UI", 9)).pack()
     tk.Button(
-        ctrl, text="Открыть окно снова", bg="#7c5cff", fg="#ffffff",
+        ctrl, text="Открыть окно снова", bg="#4f7cff", fg="#ffffff",
         relief="flat", padx=14, pady=6, cursor="hand2", command=lambda: open_app_window(url, profile_dir)
-    ).pack(pady=12)
+    ).pack(pady=10)
     ctrl.protocol("WM_DELETE_WINDOW", lambda: (server.shutdown(), tk_root.destroy()))
     tk_root.mainloop()
 
