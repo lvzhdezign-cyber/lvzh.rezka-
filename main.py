@@ -14,7 +14,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
   <title>LVZH CUTS - Студия нарезок</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&family=Oswald:wght@600;700&family=Roboto+Mono:wght@600;700&family=Unbounded:wght@700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@600;700;800&family=Oswald:wght@600;700&family=Roboto+Mono:wght@500;700&family=Unbounded:wght@700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #0b0c10;
@@ -39,7 +39,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       background-color: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      line-height: 1.45;
+      line-height: 1.4;
     }
 
     .topbar {
@@ -108,15 +108,15 @@ HTML_CONTENT = r"""<!DOCTYPE html>
     }
 
     .container {
-      max-width: 1200px;
+      max-width: 1260px;
       margin: 0 auto;
-      padding: 20px;
+      padding: 18px;
       display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 20px;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 18px;
     }
 
-    @media (max-width: 960px) {
+    @media (max-width: 1000px) {
       .container {
         grid-template-columns: 1fr;
       }
@@ -126,34 +126,34 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 18px;
-      margin-bottom: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
     }
 
     .card-title {
       font-size: 15px;
-      font-weight: 600;
-      margin-bottom: 4px;
+      font-weight: 700;
+      margin-bottom: 3px;
     }
 
     .card-sub {
       font-size: 12px;
       color: var(--muted);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .seg-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .seg-btn {
       background: var(--bg);
       border: 1px solid var(--border);
       color: var(--muted);
-      padding: 9px 12px;
+      padding: 8px 12px;
       border-radius: 9px;
       font-size: 13px;
       font-weight: 500;
@@ -170,32 +170,41 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       display: block;
       font-size: 12px;
       color: var(--muted);
-      margin-bottom: 6px;
+      margin-bottom: 5px;
     }
 
-    input[type="text"], textarea, select {
+    input[type="text"],
+    input[type="number"],
+    textarea,
+    select {
       width: 100%;
       background: var(--bg);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 10px 12px;
-      border-radius: 9px;
-      font-size: 13px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12.5px;
       font-family: inherit;
       outline: none;
     }
 
-    input[type="text"]:focus, textarea:focus, select:focus {
+    input:focus, textarea:focus, select:focus {
       border-color: var(--accent);
     }
 
     input[type="color"] {
       width: 100%;
-      height: 38px;
+      height: 34px;
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 3px;
+      border-radius: 8px;
+      padding: 2px;
+      cursor: pointer;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
       cursor: pointer;
     }
 
@@ -208,16 +217,16 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 9px 14px;
-      border-radius: 9px;
-      font-size: 13px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
       font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
     }
 
     .btn:hover {
-      border-color: #3a4156;
+      border-color: #3e465c;
     }
 
     .btn-primary {
@@ -225,58 +234,55 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       border-color: var(--accent);
       color: #fff;
       width: 100%;
-      padding: 12px;
-      font-weight: 600;
-      margin-top: 10px;
+      padding: 11px;
+      font-weight: 700;
+      font-size: 13px;
+      margin-top: 8px;
     }
 
-    .video-preview-box {
-      margin-top: 12px;
+    .source-card-box {
+      margin-top: 10px;
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 10px;
-      overflow: hidden;
+      padding: 10px 12px;
+      font-size: 12px;
       display: none;
     }
 
-    .video-preview-box.visible {
+    .source-card-box.visible {
       display: block;
     }
 
-    .video-preview-box video,
-    .video-preview-box iframe {
-      width: 100%;
-      height: 210px;
-      border: none;
-      display: block;
-      background: #000;
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
     }
 
-    .video-meta {
-      padding: 8px 12px;
-      font-size: 12px;
-      color: var(--muted);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-top: 1px solid var(--border);
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 10px;
     }
 
-    .ratio-grid {
+    .grid-4 {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 8px;
-      margin-top: 6px;
+      margin-bottom: 10px;
     }
 
     .ratio-item {
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 9px;
-      padding: 9px 6px;
+      padding: 8px 6px;
       text-align: center;
       cursor: pointer;
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--muted);
     }
 
@@ -297,15 +303,15 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
     .pill {
       background: var(--bg);
       border: 1px solid var(--border);
       color: var(--muted);
-      font-size: 12px;
-      padding: 5px 10px;
+      font-size: 11.5px;
+      padding: 4px 10px;
       border-radius: 99px;
       cursor: pointer;
     }
@@ -326,14 +332,9 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 9px;
-      padding: 10px;
+      padding: 9px;
       cursor: pointer;
       font-size: 12px;
-      transition: border-color 0.15s;
-    }
-
-    .bg-card:hover {
-      border-color: #3a4156;
     }
 
     .bg-card.active {
@@ -347,160 +348,72 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       margin-top: 2px;
     }
 
-    .two-col {
+    .toggle-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 12px;
+      gap: 8px;
+      margin-top: 8px;
     }
 
-    .three-col {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-
-    .switch-row {
+    .toggle-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 0;
-      border-top: 1px solid var(--border);
-      margin-top: 8px;
-      font-size: 13px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+    }
+
+    .sticky-col {
+      position: sticky;
+      top: 72px;
     }
 
     .phone-wrap {
       display: flex;
       justify-content: center;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .phone {
-      width: 286px;
-      height: 508px;
+      width: 280px;
+      height: 498px;
       background: #050608;
       border: 2px solid #2b3040;
       border-radius: 24px;
       overflow: hidden;
-      display: flex;
-      flex-direction: column;
       position: relative;
     }
 
-    .split-top {
-      flex: 1;
-      background: #141720;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      padding: 16px 12px;
-      text-align: center;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .split-top video,
-    .split-top iframe {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      border: none;
-      object-fit: cover;
-      z-index: 1;
-    }
-
-    .banner-overlay {
-      position: relative;
-      z-index: 3;
-      background: rgba(11, 12, 16, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      padding: 6px 12px;
-      border-radius: 7px;
-      font-size: 12px;
-      font-weight: 700;
-      max-width: 94%;
-      word-break: break-word;
-    }
-
-    .caption-overlay {
-      position: relative;
-      z-index: 3;
-      font-weight: 800;
-      padding: 5px 10px;
-      border-radius: 7px;
-      max-width: 94%;
-      word-break: break-word;
-    }
-
-    .caption-overlay.box {
-      background: #facc15;
-      color: #111;
-    }
-
-    .caption-overlay.white-box {
-      background: #ffffff;
-      color: #111;
-    }
-
-    .caption-overlay.outline {
-      background: transparent;
-      text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 2px 8px #000;
-    }
-
-    .split-bottom {
-      height: 50%;
-      background: #0f121a;
-      border-top: 2px solid var(--accent);
-      position: relative;
-      overflow: hidden;
-    }
-
-    .split-bottom canvas,
-    .split-bottom video {
+    .phone canvas {
       width: 100%;
       height: 100%;
       display: block;
-      object-fit: cover;
-    }
-
-    .bg-badge {
-      position: absolute;
-      bottom: 8px;
-      left: 8px;
-      z-index: 3;
-      background: rgba(11, 12, 16, 0.78);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 10px;
-      color: var(--text);
     }
 
     .progress-box {
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 12px;
+      padding: 11px;
     }
 
     .progress-head {
       display: flex;
       justify-content: space-between;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
     .step-list {
       list-style: none;
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      font-size: 12px;
+      gap: 5px;
+      font-size: 11.5px;
       color: var(--muted);
     }
 
@@ -510,7 +423,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
 
     .step-item .mark {
       display: inline-block;
-      width: 16px;
+      width: 14px;
       color: var(--ok);
       font-weight: 700;
     }
@@ -519,20 +432,20 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
-      margin-top: 12px;
+      margin-top: 10px;
       text-align: center;
     }
 
     .stat-box {
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 8px;
+      border-radius: 8px;
+      padding: 7px;
     }
 
     .stat-box strong {
       display: block;
-      font-size: 15px;
+      font-size: 14px;
     }
 
     .stat-box span {
@@ -540,48 +453,43 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       color: var(--muted);
     }
 
-    /* Список готовых нарезок */
     .ready-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 12px 14px;
+      gap: 10px;
+      padding: 11px 13px;
       border: 1px solid var(--border);
       border-radius: 10px;
       margin-bottom: 8px;
       background: var(--bg);
-      cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
     }
 
-    .ready-item:hover {
-      border-color: var(--accent);
-      background: var(--surface-2);
+    .ready-item-main {
+      cursor: pointer;
+      flex: 1;
     }
 
     .ready-item-title {
       font-size: 13px;
       font-weight: 600;
-      color: var(--text);
     }
 
     .ready-item-meta {
-      font-size: 11px;
+      font-size: 11.5px;
       color: var(--muted);
       margin-top: 2px;
     }
 
-    /* Модальное окно просмотра конкретной нарезки */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.78);
+      background: rgba(0, 0, 0, 0.8);
       display: none;
       align-items: center;
       justify-content: center;
       z-index: 100;
-      padding: 20px;
+      padding: 18px;
     }
 
     .modal-backdrop.open {
@@ -593,11 +501,11 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       border: 1px solid var(--border);
       border-radius: 16px;
       width: 100%;
-      max-width: 720px;
-      padding: 20px;
+      max-width: 740px;
+      padding: 18px;
       display: grid;
-      grid-template-columns: 300px 1fr;
-      gap: 20px;
+      grid-template-columns: 280px 1fr;
+      gap: 18px;
     }
 
     @media (max-width: 720px) {
@@ -635,167 +543,330 @@ HTML_CONTENT = r"""<!DOCTYPE html>
 
   <main id="tab-studio" class="container">
     <div>
+      <!-- 1. Источник и интервалы -->
       <div class="card">
-        <div class="card-title">Исходное видео</div>
-        <div class="card-sub">Вставь ссылку на YouTube или прямой видеофайл (.mp4 / .webm)</div>
+        <div class="card-title">1. Источник и интервалы нарезки</div>
+        <div class="card-sub">Ссылка используется как источник сегментов (без режима просмотра всего YouTube), либо загрузи файл</div>
 
         <div class="seg-row">
-          <button class="seg-btn active" id="modeLinkBtn">Ссылка</button>
-          <button class="seg-btn" id="modeFileBtn">С устройства</button>
+          <button class="seg-btn active" id="modeLinkBtn">Ссылка на источник</button>
+          <button class="seg-btn" id="modeFileBtn">Видеофайл (.mp4/.webm)</button>
         </div>
 
         <div id="linkInputWrap">
           <label for="videoUrlInput">Ссылка на видео</label>
           <div class="url-box">
-            <input type="text" id="videoUrlInput" placeholder="https://youtu.be/... или ссылка на видеофайл" />
-            <button class="btn" id="loadUrlBtn">Показать</button>
+            <input type="text" id="videoUrlInput" placeholder="https://youtu.be/... или прямая ссылка на видео" />
+            <button class="btn" id="loadUrlBtn">Подключить</button>
           </div>
         </div>
 
         <div id="fileInputWrap" class="hidden">
-          <label for="localVideoFile">Выбрать видеофайл</label>
+          <label for="localVideoFile">Выбрать видеофайл с ПК</label>
           <input type="file" id="localVideoFile" accept="video/*" />
         </div>
 
-        <div class="video-preview-box" id="sourcePreviewBox">
-          <video id="sourceHtmlVideo" controls muted playsinline class="hidden"></video>
-          <iframe id="sourceYtFrame" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen class="hidden"></iframe>
-          <div class="video-meta">
-            <span id="sourceStatusText">Видео подключено</span>
-            <span id="sourceTypeBadge">Источник</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">Залипательный фон снизу и доля экрана</div>
-        <div class="card-sub">Нажми на любой фон — он сразу запустится в нижней половине кадра</div>
-
-        <label>Сколько занимает фон снизу</label>
-        <div class="ratio-grid" id="ratioGrid">
-          <div class="ratio-item active" data-bg="50"><strong>50%</strong>Половина</div>
-          <div class="ratio-item" data-bg="60"><strong>60%</strong>Больше фон</div>
-          <div class="ratio-item" data-bg="70"><strong>70%</strong>Фокус низ</div>
-          <div class="ratio-item" data-bg="0"><strong>0%</strong>Целиком</div>
+        <div class="source-card-box" id="sourceInfoBox">
+          <div id="sourceInfoTitle" style="font-weight:600;">Источник не подключён</div>
+          <div id="sourceInfoSub" style="color:var(--muted); margin-top:2px;"></div>
         </div>
 
-        <div style="margin-top: 14px;">
-          <label>Выбор залипательного фона</label>
-          <div class="bg-filter-row" id="bgFilterRow">
-            <button class="pill active" data-cat="all">Все</button>
-            <button class="pill" data-cat="subway">Subway Surfers</button>
-            <button class="pill" data-cat="gta">GTA</button>
-            <button class="pill" data-cat="minecraft">Minecraft</button>
-            <button class="pill" data-cat="parkour">Паркур</button>
-            <button class="pill" data-cat="custom">Свой файл</button>
-          </div>
-          <div class="bg-grid" id="bgGrid"></div>
-
-          <div id="customBgUploadWrap" class="hidden" style="margin-top: 10px;">
-            <label for="customBgFileInput">Загрузить свой MP4/WebM на фон снизу</label>
-            <input type="file" id="customBgFileInput" accept="video/*" />
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">Свой текст, шрифт и стиль</div>
-        <div class="card-sub">Настрой заголовок сверху, текст субтитров, шрифт и цвет</div>
-
-        <div style="margin-bottom: 12px;">
-          <label for="bannerInput">Заголовок сверху (свой текст)</label>
-          <input type="text" id="bannerInput" value="Смотри до конца" placeholder="Введи свой заголовок..." />
-        </div>
-
-        <div style="margin-bottom: 12px;">
-          <label for="captionInput">Текст субтитров (свой текст)</label>
-          <textarea id="captionInput" rows="2" placeholder="Введи свой текст субтитров...">Этот момент никто не ожидал</textarea>
-        </div>
-
-        <div class="three-col">
+        <div class="grid-4" style="margin-top:12px;">
           <div>
-            <label for="fontFamilySelect">Шрифт</label>
-            <select id="fontFamilySelect">
-              <option value="'Inter', sans-serif">Inter (Обычный)</option>
-              <option value="'Montserrat', sans-serif" selected>Montserrat Жирный</option>
-              <option value="'Unbounded', sans-serif">Unbounded Широкий</option>
-              <option value="'Oswald', sans-serif">Oswald Высокий</option>
-              <option value="Impact, sans-serif">Impact Мем</option>
-              <option value="'Roboto Mono', monospace">Roboto Mono</option>
-            </select>
-          </div>
-          <div>
-            <label for="subStyleSelect">Оформление текста</label>
-            <select id="subStyleSelect">
-              <option value="box">Цветная плашка</option>
-              <option value="white-box">Белая плашка</option>
-              <option value="outline">Текст с обводкой</option>
-            </select>
-          </div>
-          <div>
-            <label for="fontSizeSelect">Размер шрифта</label>
-            <select id="fontSizeSelect">
-              <option value="12">Мелкий (12px)</option>
-              <option value="15" selected>Средний (15px)</option>
-              <option value="18">Крупный (18px)</option>
-              <option value="22">Огромный (22px)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="three-col">
-          <div>
-            <label for="textColorInput">Цвет текста / плашки</label>
-            <input type="color" id="textColorInput" value="#facc15" />
-          </div>
-          <div>
-            <label for="clipsCountSelect">Сколько роликов сделать</label>
-            <select id="clipsCountSelect">
-              <option value="3">3 ролика</option>
-              <option value="5" selected>5 роликов</option>
-              <option value="8">8 роликов</option>
-              <option value="10">10 роликов</option>
-            </select>
+            <label for="startSecInput">Старт с (сек)</label>
+            <input type="number" id="startSecInput" min="0" value="0" />
           </div>
           <div>
             <label for="clipLengthSelect">Длина части</label>
             <select id="clipLengthSelect">
+              <option value="10">10 сек</option>
               <option value="15">15 сек</option>
+              <option value="20">20 сек</option>
               <option value="30" selected>30 сек</option>
               <option value="45">45 сек</option>
               <option value="60">60 сек</option>
             </select>
           </div>
+          <div>
+            <label for="clipsCountSelect">Кол-во частей</label>
+            <select id="clipsCountSelect">
+              <option value="1">1 часть</option>
+              <option value="3">3 части</option>
+              <option value="5" selected>5 частей</option>
+              <option value="8">8 частей</option>
+              <option value="10">10 частей</option>
+            </select>
+          </div>
+          <div>
+            <label for="gapSecInput">Шаг между частями</label>
+            <input type="number" id="gapSecInput" min="0" value="5" />
+          </div>
         </div>
 
-        <div class="switch-row">
-          <span>Заглавные буквы (КАПС)</span>
-          <input type="checkbox" id="capsCheck" checked />
+        <div class="grid-2">
+          <button class="btn" id="addSingleSegmentBtn">+ Добавить 1 свой сегмент</button>
+          <button class="btn" id="resetProjectBtn">Сбросить настройки</button>
+        </div>
+      </div>
+
+      <!-- 2. Качество, плавность и производительность -->
+      <div class="card">
+        <div class="card-title">2. Качество, плавность и производительность</div>
+        <div class="card-sub">Реальное разрешение рендера, частота кадров и режим нагрузки на ПК</div>
+
+        <div class="grid-3">
+          <div>
+            <label for="qualitySelect">Качество видео</label>
+            <select id="qualitySelect">
+              <option value="480">480p (Быстро)</option>
+              <option value="720" selected>720p HD (Оптимально)</option>
+              <option value="1080">1080p Full HD</option>
+            </select>
+          </div>
+          <div>
+            <label for="fpsSelect">Частота кадров (FPS)</label>
+            <select id="fpsSelect">
+              <option value="24">24 FPS</option>
+              <option value="30" selected>30 FPS</option>
+              <option value="60">60 FPS (Максимально плавно)</option>
+            </select>
+          </div>
+          <div>
+            <label for="perfModeSelect">Производительность</label>
+            <select id="perfModeSelect">
+              <option value="eco">Эко (меньше нагрузка)</option>
+              <option value="balanced" selected>Баланс</option>
+              <option value="smooth">Плавный поток</option>
+            </select>
+          </div>
         </div>
 
-        <button class="btn btn-primary" id="startCutBtn">Запустить нарезку</button>
+        <div class="grid-2">
+          <div>
+            <label>Плавность анимации: <span id="smoothVal">85%</span></label>
+            <input type="range" id="smoothSlider" min="20" max="100" value="85" />
+          </div>
+          <div>
+            <label>Скорость фона: <span id="bgSpeedVal">1.0x</span></label>
+            <input type="range" id="bgSpeedSlider" min="0.4" max="2.5" step="0.1" value="1.0" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Фон снизу и обработка видео -->
+      <div class="card">
+        <div class="card-title">3. Фон снизу и обработка верхнего видео</div>
+        <div class="card-sub">Выбор доли экрана, залипательного фона или своего файла + коррекция кадра</div>
+
+        <label>Доля нижнего фона</label>
+        <div class="grid-4" id="ratioGrid">
+          <div class="ratio-item active" data-bg="50"><strong>50%</strong>Половина</div>
+          <div class="ratio-item" data-bg="60"><strong>60%</strong>Больше низ</div>
+          <div class="ratio-item" data-bg="70"><strong>70%</strong>Фокус низ</div>
+          <div class="ratio-item" data-bg="0"><strong>0%</strong>Целиком</div>
+        </div>
+
+        <div class="bg-filter-row" id="bgFilterRow">
+          <button class="pill active" data-cat="all">Все</button>
+          <button class="pill" data-cat="subway">Subway Surfers</button>
+          <button class="pill" data-cat="gta">GTA</button>
+          <button class="pill" data-cat="minecraft">Minecraft</button>
+          <button class="pill" data-cat="parkour">Паркур</button>
+          <button class="pill" data-cat="custom">Свой файл</button>
+        </div>
+        <div class="bg-grid" id="bgGrid"></div>
+
+        <div id="customBgUploadWrap" class="hidden" style="margin-top:8px;">
+          <label for="customBgFileInput">Загрузить свой MP4/WebM на фон</label>
+          <input type="file" id="customBgFileInput" accept="video/*" />
+        </div>
+
+        <div class="grid-3" style="margin-top:12px;">
+          <div>
+            <label>Зум верхнего кадра: <span id="zoomVal">100%</span></label>
+            <input type="range" id="zoomSlider" min="100" max="160" value="100" />
+          </div>
+          <div>
+            <label>Яркость кадра: <span id="brightVal">100%</span></label>
+            <input type="range" id="brightSlider" min="60" max="140" value="100" />
+          </div>
+          <div>
+            <label>Контраст кадра: <span id="contrastVal">100%</span></label>
+            <input type="range" id="contrastSlider" min="70" max="150" value="100" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label for="dividerColorInput">Цвет разделительной линии</label>
+            <input type="color" id="dividerColorInput" value="#3b82f6" />
+          </div>
+          <div>
+            <label>Толщина линии: <span id="dividerThickVal">3px</span></label>
+            <input type="range" id="dividerThickSlider" min="0" max="10" value="3" />
+          </div>
+        </div>
+
+        <div class="toggle-grid">
+          <div class="toggle-item"><span>Отзеркалить верх</span><input type="checkbox" id="mirrorCheck" /></div>
+          <div class="toggle-item"><span>Виньетка по краям</span><input type="checkbox" id="vignetteCheck" checked /></div>
+          <div class="toggle-item"><span>Рамка телефона</span><input type="checkbox" id="frameCheck" checked /></div>
+          <div class="toggle-item"><span>Полоса прогресса клипа</span><input type="checkbox" id="barCheck" checked /></div>
+        </div>
+      </div>
+
+      <!-- 4. Звуки и аудио -->
+      <div class="card">
+        <div class="card-title">4. Звуки, музыка и эффекты</div>
+        <div class="card-sub">Выбор фонового звука, звукового эффекта (SFX) и баланса громкости</div>
+
+        <div class="grid-2">
+          <div>
+            <label for="soundTrackSelect">Звуковой трек / фон</label>
+            <select id="soundTrackSelect">
+              <option value="none">Без фонового трека</option>
+              <option value="pulse" selected>Энергичный пульс (синтез)</option>
+              <option value="lofi">Спокойный Lo-Fi аккорд</option>
+              <option value="arcade">Аркадный ритм</option>
+            </select>
+          </div>
+          <div>
+            <label for="sfxSelect">Звуковой эффект (SFX)</label>
+            <select id="sfxSelect">
+              <option value="pop" selected>Мягкий поп при старте</option>
+              <option value="whoosh">Свуш перехода</option>
+              <option value="tick">Метроном / тик</option>
+              <option value="off">Выключен</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div>
+            <label>Громкость видео: <span id="volMainVal">80%</span></label>
+            <input type="range" id="volMainSlider" min="0" max="100" value="80" />
+          </div>
+          <div>
+            <label>Громкость звука/бит: <span id="volMusicVal">35%</span></label>
+            <input type="range" id="volMusicSlider" min="0" max="100" value="35" />
+          </div>
+          <div>
+            <label>Громкость SFX: <span id="volSfxVal">45%</span></label>
+            <input type="range" id="volSfxSlider" min="0" max="100" value="45" />
+          </div>
+        </div>
+
+        <div class="toggle-grid">
+          <div class="toggle-item"><span>Тест звука при клике</span><button class="btn" id="testSoundBtn" style="padding:4px 9px; font-size:11px;">Проверить</button></div>
+          <div class="toggle-item"><span>Auto-Ducking (приглушение)</span><input type="checkbox" id="duckingCheck" checked /></div>
+        </div>
+      </div>
+
+      <!-- 5. Текст, шрифты и описание -->
+      <div class="card">
+        <div class="card-title">5. Текст, шрифты и описание ролика</div>
+        <div class="card-sub">Свой заголовок, свой текст субтитров, шрифты, цвета и метаданные</div>
+
+        <div class="grid-2">
+          <div>
+            <label for="bannerInput">Заголовок сверху</label>
+            <input type="text" id="bannerInput" value="Смотри до конца" />
+          </div>
+          <div>
+            <label for="platformSelect">Платформа публикации</label>
+            <select id="platformSelect">
+              <option value="Shorts">YouTube Shorts</option>
+              <option value="Reels">Instagram Reels</option>
+              <option value="TikTok">TikTok</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-bottom:10px;">
+          <label for="captionInput">Текст субтитров</label>
+          <textarea id="captionInput" rows="2">Этот момент никто не ожидал</textarea>
+        </div>
+
+        <div class="grid-4">
+          <div>
+            <label for="fontFamilySelect">Шрифт</label>
+            <select id="fontFamilySelect">
+              <option value="Inter, sans-serif">Inter</option>
+              <option value="Montserrat, sans-serif" selected>Montserrat</option>
+              <option value="Unbounded, sans-serif">Unbounded</option>
+              <option value="Oswald, sans-serif">Oswald</option>
+              <option value="Impact, sans-serif">Impact</option>
+              <option value="'Roboto Mono', monospace">Roboto Mono</option>
+            </select>
+          </div>
+          <div>
+            <label for="subStyleSelect">Стиль плашки</label>
+            <select id="subStyleSelect">
+              <option value="box" selected>Цветная плашка</option>
+              <option value="white-box">Белая плашка</option>
+              <option value="outline">Обводка</option>
+            </select>
+          </div>
+          <div>
+            <label for="subPosSelect">Позиция текста</label>
+            <select id="subPosSelect">
+              <option value="top">Выше центра</option>
+              <option value="center" selected>По центру</option>
+              <option value="bottom">Ниже центра</option>
+            </select>
+          </div>
+          <div>
+            <label>Размер: <span id="fontSizeVal">22px</span></label>
+            <input type="range" id="fontSizeSlider" min="14" max="36" value="22" />
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div>
+            <label for="textColorInput">Цвет текста</label>
+            <input type="color" id="textColorInput" value="#111111" />
+          </div>
+          <div>
+            <label for="boxColorInput">Цвет плашки</label>
+            <input type="color" id="boxColorInput" value="#facc15" />
+          </div>
+          <div>
+            <label>Скругление: <span id="radiusVal">8px</span></label>
+            <input type="range" id="radiusSlider" min="0" max="24" value="8" />
+          </div>
+        </div>
+
+        <div style="margin-bottom:10px;">
+          <label for="hashtagsInput">Хештеги и описание</label>
+          <input type="text" id="hashtagsInput" value="#нарезка #shorts #рекомендации #lvzhcuts" />
+        </div>
+
+        <div class="toggle-grid">
+          <div class="toggle-item"><span>Заглавные буквы (КАПС)</span><input type="checkbox" id="capsCheck" checked /></div>
+          <div class="toggle-item"><span>Живая пульсация текста</span><input type="checkbox" id="pulseTextCheck" checked /></div>
+          <div class="toggle-item"><span>Авто-нумерация частей</span><input type="checkbox" id="autoNumCheck" checked /></div>
+          <div class="toggle-item"><span>Копировать теги в буфер</span><button class="btn" id="copyTagsBtn" style="padding:4px 9px; font-size:11px;">Копировать</button></div>
+        </div>
+
+        <button class="btn btn-primary" id="startCutBtn">Запустить нарезку и добавить в «Готовые»</button>
       </div>
     </div>
 
+    <!-- Правая колонка: живой Canvas-предпросмотр + этапы -->
     <div>
-      <div class="card">
-        <div class="card-title">Предпросмотр вертикального кадра</div>
-        <div class="card-sub" id="previewSummary">Фон снизу: 50% · Subway Surfers — Город · 5 роликов</div>
+      <div class="card sticky-col">
+        <div class="card-title">Предпросмотр кадра</div>
+        <div class="card-sub" id="previewSummary">720p · 30 FPS · Фон 50% · Subway Surfers — Город</div>
 
         <div class="phone-wrap">
-          <div class="phone">
-            <div class="split-top" id="previewTop">
-              <video id="mirrorVideo" muted loop playsinline class="hidden"></video>
-              <iframe id="mirrorYtFrame" allow="autoplay; encrypted-media" class="hidden"></iframe>
-              <div class="banner-overlay" id="previewBanner">Смотри до конца</div>
-              <div class="caption-overlay box" id="previewCaption">ЭТОТ МОМЕНТ НИКТО НЕ ОЖИДАЛ</div>
-            </div>
-            <div class="split-bottom" id="previewBottom">
-              <canvas id="bgAnimCanvas" width="286" height="254"></canvas>
-              <video id="customBgVideo" muted loop playsinline class="hidden"></video>
-              <div class="bg-badge" id="previewBgName">Subway Surfers — Город</div>
-            </div>
+          <div class="phone" id="phoneFrameBox">
+            <canvas id="studioCanvas" width="280" height="498"></canvas>
           </div>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-bottom:10px;">
+          <button class="btn" id="togglePlayBtn" style="flex:1;">Пауза</button>
+          <button class="btn" id="exportJsonBtn">Экспорт .json</button>
         </div>
 
         <div class="progress-box">
@@ -804,12 +875,11 @@ HTML_CONTENT = r"""<!DOCTYPE html>
             <span id="percentLabel">0%</span>
           </div>
           <ul class="step-list" id="stepList">
-            <li class="step-item" data-step="0"><span class="mark">·</span> Проверка ссылки / файла</li>
-            <li class="step-item" data-step="1"><span class="mark">·</span> Извлечение звука</li>
-            <li class="step-item" data-step="2"><span class="mark">·</span> Расшифровка речи</li>
-            <li class="step-item" data-step="3"><span class="mark">·</span> Поиск ярких моментов</li>
-            <li class="step-item" data-step="4"><span class="mark">·</span> Нарезка на части</li>
-            <li class="step-item" data-step="5"><span class="mark">·</span> Сборка вертикальных роликов</li>
+            <li class="step-item"><span class="mark">·</span> Подготовка сегментов источника</li>
+            <li class="step-item"><span class="mark">·</span> Применение профиля качества и FPS</li>
+            <li class="step-item"><span class="mark">·</span> Настройка звука и SFX</li>
+            <li class="step-item"><span class="mark">·</span> Нарезка на интервалы</li>
+            <li class="step-item"><span class="mark">·</span> Добавление в раздел «Готовые»</li>
           </ul>
         </div>
 
@@ -833,56 +903,47 @@ HTML_CONTENT = r"""<!DOCTYPE html>
 
   <section id="tab-ready" class="container hidden" style="grid-template-columns: 1fr;">
     <div class="card">
-      <div class="card-title">Готовые ролики</div>
-      <div class="card-sub">Нажми на любую нарезку, чтобы открыть её просмотр, поправить текст или скачать клип</div>
-      <div id="readyList" style="font-size: 13px; color: var(--muted);">Пока нет готовых роликов. Запусти нарезку на вкладке «Нарезка».</div>
+      <div class="card-title">Готовые нарезки</div>
+      <div class="card-sub">Нажми на любую нарезку, чтобы открыть её окно просмотра, изменить текст или скачать .webm</div>
+      <div id="readyList" style="font-size:13px; color:var(--muted);">Пока нет готовых нарезок. Нажми «Запустить нарезку» на вкладке «Нарезка».</div>
     </div>
   </section>
 
   <section id="tab-profile" class="container hidden" style="grid-template-columns: 1fr;">
     <div class="card">
-      <div class="card-title">Профиль студии</div>
-      <div class="card-sub">Локальная рабочая станция LVZH CUTS</div>
-      <p style="font-size: 13px; color: var(--muted);">Режим: Отдельное окно приложения · Встроенный генератор фонов и вертикальный рендер клипов</p>
+      <div class="card-title">Профиль и параметры студии</div>
+      <div class="card-sub">LVZH CUTS · Десктопная сборка</div>
+      <p style="font-size:13px; color:var(--muted);" id="profileSummaryText">Активный профиль: 720p · 30 FPS · Баланс</p>
     </div>
   </section>
 
-  <!-- Окно открытия конкретной готовой нарезки -->
+  <!-- Модальное окно конкретной нарезки -->
   <div class="modal-backdrop" id="clipModal">
     <div class="modal-card">
       <div style="display:flex; justify-content:center;">
-        <div class="phone" style="width:270px; height:480px;">
-          <div class="split-top">
-            <video id="modalTopVideo" muted loop playsinline class="hidden"></video>
-            <iframe id="modalTopYt" allow="autoplay; encrypted-media" class="hidden"></iframe>
-            <div class="banner-overlay" id="modalBanner">Заголовок</div>
-            <div class="caption-overlay box" id="modalCaption">Субтитры</div>
-          </div>
-          <div class="split-bottom" id="modalBottom">
-            <canvas id="modalBgCanvas" width="270" height="240"></canvas>
-            <div class="bg-badge" id="modalBgBadge">Фон</div>
-          </div>
+        <div class="phone" style="width:260px; height:462px;">
+          <canvas id="modalCanvas" width="260" height="462"></canvas>
         </div>
       </div>
-      <div style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+      <div style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
         <div>
-          <div class="card-title" id="modalClipTitle">Нарезка #1</div>
-          <div class="card-sub" id="modalClipMeta">Таймкод: 00:00 - 00:30</div>
+          <div class="card-title" id="modalClipTitle">Часть #1</div>
+          <div class="card-sub" id="modalClipMeta">Интервал: 00:00 – 00:30</div>
 
-          <div style="margin-bottom:10px;">
-            <label for="modalEditBanner">Изменить заголовок этой части</label>
+          <div style="margin-bottom:8px;">
+            <label for="modalEditBanner">Заголовок этой нарезки</label>
             <input type="text" id="modalEditBanner" />
           </div>
-          <div style="margin-bottom:10px;">
-            <label for="modalEditCaption">Изменить текст субтитров этой части</label>
+          <div style="margin-bottom:8px;">
+            <label for="modalEditCaption">Субтитры этой нарезки</label>
             <textarea id="modalEditCaption" rows="2"></textarea>
           </div>
-          <button class="btn" id="modalSaveTextBtn" style="width:100%;">Применить текст к этой части</button>
+          <button class="btn" id="modalApplyBtn" style="width:100%;">Сохранить правки части</button>
         </div>
 
         <div style="display:flex; flex-direction:column; gap:8px;">
-          <button class="btn btn-primary" id="modalDownloadBtn">Скачать эту нарезку (.webm)</button>
-          <button class="btn" id="modalCloseBtn">Закрыть просмотр</button>
+          <button class="btn btn-primary" id="modalExportWebmBtn">Рендер и скачать .webm</button>
+          <button class="btn" id="modalCloseBtn">Закрыть</button>
         </div>
       </div>
     </div>
@@ -900,20 +961,112 @@ HTML_CONTENT = r"""<!DOCTYPE html>
     ];
 
     const STEPS = [
-      "Проверка ссылки / файла",
-      "Извлечение звука",
-      "Расшифровка речи",
-      "Поиск ярких моментов",
-      "Нарезка на части",
-      "Сборка вертикальных роликов"
+      "Подготовка сегментов источника",
+      "Применение профиля качества и FPS",
+      "Настройка звука и SFX",
+      "Нарезка на интервалы",
+      "Добавление в раздел «Готовые»"
     ];
 
-    let selectedBg = BACKGROUNDS[0];
-    let activeCat = "all";
-    let bgPercent = 50;
-    let readyClips = [];
-    let currentSource = { type: "none", url: "", ytId: null, fileObj: null };
-    let activeModalClipIndex = -1;
+    const state = {
+      playing: true,
+      bgPercent: 50,
+      activeCat: "all",
+      selectedBg: BACKGROUNDS[0],
+      source: { type: "none", label: "Источник не задан", url: "", fileUrl: "", fileObj: null },
+      quality: 720,
+      fps: 30,
+      perfMode: "balanced",
+      smoothness: 0.85,
+      bgSpeed: 1.0,
+      zoom: 1.0,
+      bright: 1.0,
+      contrast: 1.0,
+      dividerColor: "#3b82f6",
+      dividerThick: 3,
+      mirror: false,
+      vignette: true,
+      frame: true,
+      bar: true,
+      soundTrack: "pulse",
+      sfx: "pop",
+      volMain: 0.8,
+      volMusic: 0.35,
+      volSfx: 0.45,
+      ducking: true,
+      banner: "Смотри до конца",
+      caption: "Этот момент никто не ожидал",
+      platform: "Shorts",
+      fontFamily: "Montserrat, sans-serif",
+      subStyle: "box",
+      subPos: "center",
+      fontSize: 22,
+      textColor: "#111111",
+      boxColor: "#facc15",
+      radius: 8,
+      hashtags: "#нарезка #shorts #рекомендации #lvzhcuts",
+      caps: true,
+      pulseText: true,
+      autoNum: true,
+      readyClips: [],
+      simTime: 0,
+      activeModalIndex: -1
+    };
+
+    const mainVideoEl = document.createElement("video");
+    mainVideoEl.muted = true;
+    mainVideoEl.loop = true;
+    mainVideoEl.playsInline = true;
+
+    const customBgVideoEl = document.createElement("video");
+    customBgVideoEl.muted = true;
+    customBgVideoEl.loop = true;
+    customBgVideoEl.playsInline = true;
+
+    // Web Audio синтезатор для выбора звуков и SFX без внешних файлов
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playSfx(typeOverride) {
+      const sfxType = typeOverride || state.sfx;
+      if (sfxType === "off") return;
+      const ctx = ensureAudio();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const baseVol = Math.max(0.01, state.volSfx * 0.25);
+
+      if (sfxType === "pop") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(620, now + 0.08);
+      } else if (sfxType === "whoosh") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.16);
+      } else {
+        osc.type = "square";
+        osc.frequency.setValueAtTime(880, now);
+      }
+
+      gain.gain.setValueAtTime(baseVol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    }
 
     // Вкладки
     document.querySelectorAll(".nav-tab").forEach(btn => {
@@ -927,7 +1080,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       });
     });
 
-    // Переключение Ссылка / Файл
+    // Переключение режима источника
     document.getElementById("modeLinkBtn").addEventListener("click", () => {
       document.getElementById("modeLinkBtn").classList.add("active");
       document.getElementById("modeFileBtn").classList.remove("active");
@@ -942,110 +1095,75 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       document.getElementById("linkInputWrap").classList.add("hidden");
     });
 
-    function extractYouTubeId(url) {
-      const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([A-Za-z0-9_-]{11})/);
-      return m ? m[1] : null;
+    function connectLinkSource() {
+      const raw = document.getElementById("videoUrlInput").value.trim();
+      if (!raw) return;
+      state.source = {
+        type: "link",
+        label: raw,
+        url: raw,
+        fileUrl: "",
+        fileObj: null
+      };
+      mainVideoEl.removeAttribute("src");
+      const box = document.getElementById("sourceInfoBox");
+      box.classList.add("visible");
+      document.getElementById("sourceInfoTitle").textContent = "Источник подключён как поток нарезки (без плеера YouTube)";
+      document.getElementById("sourceInfoSub").textContent = raw;
+      playSfx();
+      syncAllUI();
     }
 
-    function applyVideoSource(rawUrl, fileObj) {
-      const box = document.getElementById("sourcePreviewBox");
-      const vid = document.getElementById("sourceHtmlVideo");
-      const yt = document.getElementById("sourceYtFrame");
-      const mirrorVid = document.getElementById("mirrorVideo");
-      const mirrorYt = document.getElementById("mirrorYtFrame");
-      const status = document.getElementById("sourceStatusText");
-      const badge = document.getElementById("sourceTypeBadge");
+    document.getElementById("loadUrlBtn").addEventListener("click", connectLinkSource);
+    document.getElementById("videoUrlInput").addEventListener("change", connectLinkSource);
 
-      vid.classList.add("hidden");
-      yt.classList.add("hidden");
-      mirrorVid.classList.add("hidden");
-      mirrorYt.classList.add("hidden");
-
-      if (fileObj) {
-        const objUrl = URL.createObjectURL(fileObj);
-        currentSource = { type: "file", url: objUrl, ytId: null, fileObj };
-        vid.src = objUrl;
-        mirrorVid.src = objUrl;
-        vid.classList.remove("hidden");
-        mirrorVid.classList.remove("hidden");
-        vid.play().catch(() => {});
-        mirrorVid.play().catch(() => {});
-        status.textContent = fileObj.name;
-        badge.textContent = "Локальный файл";
-        box.classList.add("visible");
-        return;
-      }
-
-      const trimmed = (rawUrl || "").trim();
-      if (!trimmed) return;
-
-      const ytId = extractYouTubeId(trimmed);
-      if (ytId) {
-        const embedUrl = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&loop=1&playlist=${ytId}`;
-        currentSource = { type: "youtube", url: trimmed, ytId, fileObj: null };
-        yt.src = `https://www.youtube.com/embed/${ytId}`;
-        mirrorYt.src = embedUrl;
-        yt.classList.remove("hidden");
-        mirrorYt.classList.remove("hidden");
-        status.textContent = `YouTube ID: ${ytId}`;
-        badge.textContent = "YouTube";
-        box.classList.add("visible");
-      } else {
-        currentSource = { type: "direct", url: trimmed, ytId: null, fileObj: null };
-        vid.src = trimmed;
-        mirrorVid.src = trimmed;
-        vid.classList.remove("hidden");
-        mirrorVid.classList.remove("hidden");
-        vid.play().catch(() => {});
-        mirrorVid.play().catch(() => {});
-        status.textContent = trimmed;
-        badge.textContent = "Прямая ссылка";
-        box.classList.add("visible");
-      }
-    }
-
-    document.getElementById("loadUrlBtn").addEventListener("click", () => {
-      applyVideoSource(document.getElementById("videoUrlInput").value, null);
+    document.getElementById("localVideoFile").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const objUrl = URL.createObjectURL(file);
+      state.source = {
+        type: "file",
+        label: file.name,
+        url: "",
+        fileUrl: objUrl,
+        fileObj: file
+      };
+      mainVideoEl.src = objUrl;
+      mainVideoEl.play().catch(() => {});
+      const box = document.getElementById("sourceInfoBox");
+      box.classList.add("visible");
+      document.getElementById("sourceInfoTitle").textContent = "Локальный видеофайл загружен";
+      document.getElementById("sourceInfoSub").textContent = file.name;
+      playSfx();
+      syncAllUI();
     });
 
-    document.getElementById("videoUrlInput").addEventListener("change", (e) => {
-      applyVideoSource(e.target.value, null);
+    document.getElementById("customBgFileInput").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      customBgVideoEl.src = URL.createObjectURL(file);
+      customBgVideoEl.play().catch(() => {});
+      state.selectedBg = { id: "custom1", name: file.name, cat: "custom" };
+      syncAllUI();
     });
 
-    document.getElementById("localVideoFile").addEventListener("change", (e) => {
-      const f = e.target.files[0];
-      if (f) applyVideoSource("", f);
-    });
-
-    // Свой файл для фона снизу
-    document.getElementById("customBgFileInput").addEventListener("change", (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
-      const customVid = document.getElementById("customBgVideo");
-      customVid.src = URL.createObjectURL(f);
-      customVid.classList.remove("hidden");
-      document.getElementById("bgAnimCanvas").classList.add("hidden");
-      customVid.play().catch(() => {});
-      selectedBg = { id: "custom1", name: f.name, cat: "custom" };
-      updatePreview();
-    });
-
-    // Доля фона
+    // Доля нижнего фона
     document.querySelectorAll(".ratio-item").forEach(item => {
       item.addEventListener("click", () => {
         document.querySelectorAll(".ratio-item").forEach(r => r.classList.remove("active"));
         item.classList.add("active");
-        bgPercent = Number(item.dataset.bg);
-        updatePreview();
+        state.bgPercent = Number(item.dataset.bg);
+        playSfx("tick");
+        syncAllUI();
       });
     });
 
-    // Фильтр фонов
+    // Фильтр и выбор фонов
     document.querySelectorAll("#bgFilterRow .pill").forEach(pill => {
       pill.addEventListener("click", () => {
         document.querySelectorAll("#bgFilterRow .pill").forEach(p => p.classList.remove("active"));
         pill.classList.add("active");
-        activeCat = pill.dataset.cat;
+        state.activeCat = pill.dataset.cat;
         renderBgList();
       });
     });
@@ -1053,109 +1171,309 @@ HTML_CONTENT = r"""<!DOCTYPE html>
     function renderBgList() {
       const grid = document.getElementById("bgGrid");
       grid.innerHTML = "";
-      const list = activeCat === "all" ? BACKGROUNDS : BACKGROUNDS.filter(b => b.cat === activeCat);
+      const list = state.activeCat === "all"
+        ? BACKGROUNDS
+        : BACKGROUNDS.filter(b => b.cat === state.activeCat);
+
       list.forEach(item => {
         const el = document.createElement("div");
-        el.className = "bg-card" + (selectedBg.id === item.id ? " active" : "");
+        el.className = "bg-card" + (state.selectedBg.id === item.id ? " active" : "");
         el.innerHTML = `<div>${item.name}</div><div class="bg-cat">${item.cat}</div>`;
         el.addEventListener("click", () => {
-          selectedBg = item;
-          const isCustom = item.cat === "custom";
-          document.getElementById("customBgUploadWrap").classList.toggle("hidden", !isCustom);
-          if (!isCustom) {
-            document.getElementById("customBgVideo").classList.add("hidden");
-            document.getElementById("bgAnimCanvas").classList.remove("hidden");
-          }
+          state.selectedBg = item;
+          document.getElementById("customBgUploadWrap").classList.toggle("hidden", item.cat !== "custom");
+          playSfx("pop");
           renderBgList();
-          updatePreview();
+          syncAllUI();
         });
         grid.appendChild(el);
       });
     }
 
-    function applyTextStylesToElement(el, rawText, styleType, fontFamily, fontSize, colorHex, isCaps) {
-      el.textContent = isCaps ? rawText.toUpperCase() : rawText;
-      el.style.fontFamily = fontFamily;
-      el.style.fontSize = fontSize + "px";
-      el.className = "caption-overlay " + styleType;
+    // Привязка всех контролов
+    function bindControls() {
+      const bindVal = (id, fn) => {
+        const el = document.getElementById(id);
+        el.addEventListener("input", () => { fn(el); syncAllUI(); });
+        el.addEventListener("change", () => { fn(el); syncAllUI(); });
+      };
 
-      if (styleType === "box") {
-        el.style.backgroundColor = colorHex;
-        el.style.color = "#111111";
-      } else if (styleType === "white-box") {
-        el.style.backgroundColor = "#ffffff";
-        el.style.color = colorHex;
-      } else {
-        el.style.backgroundColor = "transparent";
-        el.style.color = colorHex;
-      }
+      bindVal("qualitySelect", el => state.quality = Number(el.value));
+      bindVal("fpsSelect", el => state.fps = Number(el.value));
+      bindVal("perfModeSelect", el => state.perfMode = el.value);
+
+      bindVal("smoothSlider", el => {
+        state.smoothness = Number(el.value) / 100;
+        document.getElementById("smoothVal").textContent = el.value + "%";
+      });
+      bindVal("bgSpeedSlider", el => {
+        state.bgSpeed = Number(el.value);
+        document.getElementById("bgSpeedVal").textContent = Number(el.value).toFixed(1) + "x";
+      });
+      bindVal("zoomSlider", el => {
+        state.zoom = Number(el.value) / 100;
+        document.getElementById("zoomVal").textContent = el.value + "%";
+      });
+      bindVal("brightSlider", el => {
+        state.bright = Number(el.value) / 100;
+        document.getElementById("brightVal").textContent = el.value + "%";
+      });
+      bindVal("contrastSlider", el => {
+        state.contrast = Number(el.value) / 100;
+        document.getElementById("contrastVal").textContent = el.value + "%";
+      });
+      bindVal("dividerColorInput", el => state.dividerColor = el.value);
+      bindVal("dividerThickSlider", el => {
+        state.dividerThick = Number(el.value);
+        document.getElementById("dividerThickVal").textContent = el.value + "px";
+      });
+
+      bindVal("mirrorCheck", el => state.mirror = el.checked);
+      bindVal("vignetteCheck", el => state.vignette = el.checked);
+      bindVal("frameCheck", el => {
+        state.frame = el.checked;
+        document.getElementById("phoneFrameBox").style.borderColor = el.checked ? "#2b3040" : "transparent";
+      });
+      bindVal("barCheck", el => state.bar = el.checked);
+
+      bindVal("soundTrackSelect", el => state.soundTrack = el.value);
+      bindVal("sfxSelect", el => state.sfx = el.value);
+      bindVal("volMainSlider", el => {
+        state.volMain = Number(el.value) / 100;
+        document.getElementById("volMainVal").textContent = el.value + "%";
+      });
+      bindVal("volMusicSlider", el => {
+        state.volMusic = Number(el.value) / 100;
+        document.getElementById("volMusicVal").textContent = el.value + "%";
+      });
+      bindVal("volSfxSlider", el => {
+        state.volSfx = Number(el.value) / 100;
+        document.getElementById("volSfxVal").textContent = el.value + "%";
+      });
+      bindVal("duckingCheck", el => state.ducking = el.checked);
+
+      bindVal("bannerInput", el => state.banner = el.value);
+      bindVal("captionInput", el => state.caption = el.value);
+      bindVal("platformSelect", el => state.platform = el.value);
+      bindVal("fontFamilySelect", el => state.fontFamily = el.value);
+      bindVal("subStyleSelect", el => state.subStyle = el.value);
+      bindVal("subPosSelect", el => state.subPos = el.value);
+      bindVal("fontSizeSlider", el => {
+        state.fontSize = Number(el.value);
+        document.getElementById("fontSizeVal").textContent = el.value + "px";
+      });
+      bindVal("textColorInput", el => state.textColor = el.value);
+      bindVal("boxColorInput", el => state.boxColor = el.value);
+      bindVal("radiusSlider", el => {
+        state.radius = Number(el.value);
+        document.getElementById("radiusVal").textContent = el.value + "px";
+      });
+      bindVal("hashtagsInput", el => state.hashtags = el.value);
+      bindVal("capsCheck", el => state.caps = el.checked);
+      bindVal("pulseTextCheck", el => state.pulseText = el.checked);
+      bindVal("autoNumCheck", el => state.autoNum = el.checked);
     }
 
-    function updatePreview() {
-      const banner = document.getElementById("bannerInput").value.trim() || "Смотри до конца";
-      const caption = document.getElementById("captionInput").value.trim() || "Субтитры";
-      const style = document.getElementById("subStyleSelect").value;
-      const fontFamily = document.getElementById("fontFamilySelect").value;
-      const fontSize = Number(document.getElementById("fontSizeSelect").value);
-      const colorHex = document.getElementById("textColorInput").value;
-      const isCaps = document.getElementById("capsCheck").checked;
+    function syncAllUI() {
       const count = Number(document.getElementById("clipsCountSelect").value);
-
-      const bannerEl = document.getElementById("previewBanner");
-      bannerEl.textContent = banner;
-      bannerEl.style.fontFamily = fontFamily;
-
-      const capEl = document.getElementById("previewCaption");
-      applyTextStylesToElement(capEl, caption, style, fontFamily, fontSize, colorHex, isCaps);
-
-      const botEl = document.getElementById("previewBottom");
-      if (bgPercent === 0) {
-        botEl.style.display = "none";
-      } else {
-        botEl.style.display = "block";
-        botEl.style.height = bgPercent + "%";
-      }
-      document.getElementById("previewBgName").textContent = selectedBg.name;
-      document.getElementById("previewSummary").textContent =
-        `Фон снизу: ${bgPercent}% · ${selectedBg.name} · ${count} роликов`;
       document.getElementById("statTotal").textContent = count;
+      document.getElementById("previewSummary").textContent =
+        `${state.quality}p · ${state.fps} FPS · Фон ${state.bgPercent}% · ${state.selectedBg.name}`;
+      document.getElementById("profileSummaryText").textContent =
+        `Активный профиль: ${state.quality}p · ${state.fps} FPS · Режим: ${state.perfMode} · Звук: ${state.soundTrack}`;
     }
 
-    [
-      "bannerInput",
-      "captionInput",
-      "fontFamilySelect",
-      "subStyleSelect",
-      "fontSizeSelect",
-      "textColorInput",
-      "clipsCountSelect",
-      "capsCheck"
-    ].forEach(id => {
-      document.getElementById(id).addEventListener("input", updatePreview);
-      document.getElementById(id).addEventListener("change", updatePreview);
-    });
+    // Отрисовка сцены на Canvas (используется в превью, модальном окне и рендере .webm)
+    function drawScene(ctx, w, h, t, clipObj) {
+      const cfg = clipObj || {
+        bgPercent: state.bgPercent,
+        selectedBg: state.selectedBg,
+        zoom: state.zoom,
+        bright: state.bright,
+        contrast: state.contrast,
+        mirror: state.mirror,
+        vignette: state.vignette,
+        bar: state.bar,
+        dividerColor: state.dividerColor,
+        dividerThick: state.dividerThick,
+        banner: state.banner,
+        caption: state.caption,
+        fontFamily: state.fontFamily,
+        subStyle: state.subStyle,
+        subPos: state.subPos,
+        fontSize: state.fontSize,
+        textColor: state.textColor,
+        boxColor: state.boxColor,
+        radius: state.radius,
+        caps: state.caps,
+        pulseText: state.pulseText
+      };
 
-    // Анимация залипательных фонов на Canvas (Subway Surfers, GTA, Minecraft, Паркур)
-    function renderBackgroundScene(ctx, w, h, bgId, t) {
-      ctx.clearRect(0, 0, w, h);
+      const scaleFactor = w / 280;
+      const botH = cfg.bgPercent === 0 ? 0 : Math.round(h * (cfg.bgPercent / 100));
+      const topH = h - botH;
 
-      if (bgId.startsWith("sw")) {
-        // Subway Surfers: 3 рельсовых пути, шпалы, вагоны и бегущий персонаж
-        const isMetro = bgId === "sw2";
-        ctx.fillStyle = isMetro ? "#0d111a" : "#152238";
+      // Верхняя область
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, w, topH);
+      ctx.clip();
+
+      ctx.fillStyle = "#12151f";
+      ctx.fillRect(0, 0, w, topH);
+
+      ctx.filter = `brightness(${cfg.bright}) contrast(${cfg.contrast})`;
+      if (state.source.type === "file" && mainVideoEl.readyState >= 2) {
+        const vw = mainVideoEl.videoWidth || 16;
+        const vh = mainVideoEl.videoHeight || 9;
+        const sc = Math.max(w / vw, topH / vh) * cfg.zoom;
+        const dw = vw * sc;
+        const dh = vh * sc;
+        const dx = (w - dw) / 2;
+        const dy = (topH - dh) / 2;
+        ctx.save();
+        if (cfg.mirror) {
+          ctx.translate(w, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.drawImage(mainVideoEl, dx, dy, dw, dh);
+        ctx.restore();
+      } else {
+        // Плавная сетка и маркер сегмента когда источник не локальный файл
+        ctx.strokeStyle = "rgba(255,255,255,0.06)";
+        ctx.lineWidth = 1;
+        const gridStep = 24 * scaleFactor;
+        const shift = (t * 24 * scaleFactor) % gridStep;
+        for (let x = shift; x < w; x += gridStep) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, topH); ctx.stroke();
+        }
+        for (let y = shift; y < topH; y += gridStep) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = `600 ${Math.round(11 * scaleFactor)}px Inter, sans-serif`;
+        ctx.textAlign = "center";
+        const srcLabel = state.source.type === "link" ? "ПОТОК ПО ССЫЛКЕ" : "СЕГМЕНТ НАРЕЗКИ";
+        ctx.fillText(srcLabel, w / 2, topH * 0.25);
+      }
+      ctx.filter = "none";
+
+      // Верхний баннер
+      const bannerText = (cfg.banner || "").trim();
+      if (bannerText) {
+        const bw = w - 28 * scaleFactor;
+        const bh = 28 * scaleFactor;
+        const bx = 14 * scaleFactor;
+        const by = 14 * scaleFactor;
+        ctx.fillStyle = "rgba(11, 12, 16, 0.88)";
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 7 * scaleFactor);
+        ctx.fill();
+        ctx.fillStyle = "#f3f4f6";
+        ctx.font = `700 ${Math.round(11.5 * scaleFactor)}px ${cfg.fontFamily}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(bannerText.slice(0, 38), w / 2, by + bh / 2);
+      }
+
+      // Субтитры
+      const rawCap = (cfg.caption || "").trim();
+      if (rawCap) {
+        const capText = cfg.caps ? rawCap.toUpperCase() : rawCap;
+        const pulse = cfg.pulseText ? (1 + Math.sin(t * 6) * 0.025) : 1;
+        let cy = topH * 0.56;
+        if (cfg.subPos === "top") cy = topH * 0.38;
+        if (cfg.subPos === "bottom") cy = topH * 0.76;
+
+        ctx.save();
+        ctx.translate(w / 2, cy);
+        ctx.scale(pulse, pulse);
+        const fSize = Math.round(cfg.fontSize * scaleFactor * 0.72);
+        ctx.font = `800 ${fSize}px ${cfg.fontFamily}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        const metrics = ctx.measureText(capText.slice(0, 28));
+        const padX = 12 * scaleFactor;
+        const padY = 6 * scaleFactor;
+        const boxW = Math.min(w - 24 * scaleFactor, metrics.width + padX * 2);
+        const boxH = fSize + padY * 2;
+
+        if (cfg.subStyle === "box" || cfg.subStyle === "white-box") {
+          ctx.fillStyle = cfg.subStyle === "white-box" ? "#ffffff" : cfg.boxColor;
+          ctx.beginPath();
+          ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, cfg.radius * scaleFactor);
+          ctx.fill();
+          ctx.fillStyle = cfg.textColor;
+        } else {
+          ctx.lineWidth = 3 * scaleFactor;
+          ctx.strokeStyle = "#000000";
+          ctx.strokeText(capText.slice(0, 28), 0, 0);
+          ctx.fillStyle = cfg.boxColor;
+        }
+        ctx.fillText(capText.slice(0, 28), 0, 0);
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Нижняя область (залипательный фон или свой файл)
+      if (botH > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, topH, w, botH);
+        ctx.clip();
+
+        if (cfg.selectedBg.cat === "custom" && customBgVideoEl.readyState >= 2) {
+          ctx.drawImage(customBgVideoEl, 0, topH, w, botH);
+        } else {
+          ctx.translate(0, topH);
+          drawBgPattern(ctx, w, botH, cfg.selectedBg.id, t * state.bgSpeed);
+          ctx.translate(0, -topH);
+        }
+
+        if (cfg.dividerThick > 0) {
+          ctx.fillStyle = cfg.dividerColor;
+          ctx.fillRect(0, topH - cfg.dividerThick / 2, w, cfg.dividerThick);
+        }
+
+        ctx.fillStyle = "rgba(11, 12, 16, 0.78)";
+        ctx.fillRect(8 * scaleFactor, topH + botH - 22 * scaleFactor, 150 * scaleFactor, 16 * scaleFactor);
+        ctx.fillStyle = "#e5e7eb";
+        ctx.font = `600 ${Math.round(9.5 * scaleFactor)}px Inter, sans-serif`;
+        ctx.textAlign = "left";
+        ctx.fillText(cfg.selectedBg.name.slice(0, 26), 12 * scaleFactor, topH + botH - 11 * scaleFactor);
+        ctx.restore();
+      }
+
+      if (cfg.vignette) {
+        const grad = ctx.createRadialGradient(w / 2, h / 2, w * 0.25, w / 2, h / 2, h * 0.7);
+        grad.addColorStop(0, "rgba(0,0,0,0)");
+        grad.addColorStop(1, "rgba(0,0,0,0.38)");
+        ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
+      }
 
+      if (cfg.bar) {
+        const prog = ((t % 10) / 10);
+        ctx.fillStyle = "rgba(255,255,255,0.18)";
+        ctx.fillRect(0, h - 4 * scaleFactor, w, 4 * scaleFactor);
+        ctx.fillStyle = cfg.dividerColor;
+        ctx.fillRect(0, h - 4 * scaleFactor, w * prog, 4 * scaleFactor);
+      }
+    }
+
+    function drawBgPattern(ctx, w, h, bgId, t) {
+      if (bgId.startsWith("sw")) {
+        ctx.fillStyle = bgId === "sw2" ? "#0d111a" : "#152238";
+        ctx.fillRect(0, 0, w, h);
         const horizon = h * 0.2;
         ctx.fillStyle = "#1f2937";
         ctx.beginPath();
-        ctx.moveTo(w * 0.34, horizon);
-        ctx.lineTo(w * 0.66, horizon);
-        ctx.lineTo(w * 0.96, h);
-        ctx.lineTo(w * 0.04, h);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(w * 0.34, horizon); ctx.lineTo(w * 0.66, horizon);
+        ctx.lineTo(w * 0.96, h); ctx.lineTo(w * 0.04, h);
+        ctx.closePath(); ctx.fill();
 
-        ctx.strokeStyle = isMetro ? "#38bdf8" : "#f59e0b";
+        ctx.strokeStyle = bgId === "sw2" ? "#38bdf8" : "#f59e0b";
         ctx.lineWidth = 2;
         [-0.14, 0, 0.14].forEach(off => {
           ctx.beginPath();
@@ -1169,315 +1487,308 @@ HTML_CONTENT = r"""<!DOCTYPE html>
         for (let y = horizon + step; y < h; y += 28) {
           const p = (y - horizon) / (h - horizon);
           const hw = w * (0.16 + p * 0.3);
-          ctx.beginPath();
-          ctx.moveTo(w / 2 - hw, y);
-          ctx.lineTo(w / 2 + hw, y);
-          ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(w / 2 - hw, y); ctx.lineTo(w / 2 + hw, y); ctx.stroke();
         }
 
-        // Монетки
-        ctx.fillStyle = "#facc15";
-        for (let i = 0; i < 4; i++) {
-          const cy = horizon + ((t * 170 + i * 55) % (h - horizon));
-          const p = (cy - horizon) / (h - horizon);
-          const cx = w / 2 + Math.sin(i * 2) * (w * 0.22 * p);
-          ctx.beginPath();
-          ctx.arc(cx, cy, 3 + p * 5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // Бегун
-        const laneX = w / 2 + Math.sin(t * 2.4) * (w * 0.22);
-        const jumpY = Math.abs(Math.sin(t * 5.2)) * 22;
+        const runnerX = w / 2 + Math.sin(t * 2.4) * (w * 0.22);
+        const runnerY = h - 34 - Math.abs(Math.sin(t * 5.2)) * 20;
         ctx.fillStyle = "#ef4444";
-        ctx.beginPath();
-        ctx.arc(laneX, h - 38 - jumpY, 13, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(runnerX, runnerY, 12, 0, Math.PI * 2); ctx.fill();
       } else if (bgId.startsWith("gta")) {
-        // GTA: ночной хайвей / рампа и спорткар
         ctx.fillStyle = "#090d16";
         ctx.fillRect(0, 0, w, h);
-
         const horizon = h * 0.28;
-        // Огни города на горизонте
-        for (let i = 0; i < 14; i++) {
-          ctx.fillStyle = i % 2 === 0 ? "#1e293b" : "#0f172a";
-          const bh = 18 + (i % 4) * 10;
-          ctx.fillRect(i * (w / 14), horizon - bh, w / 15, bh);
-        }
-
-        // Асфальт
         ctx.fillStyle = "#18181b";
         ctx.beginPath();
-        ctx.moveTo(w * 0.36, horizon);
-        ctx.lineTo(w * 0.64, horizon);
-        ctx.lineTo(w, h);
-        ctx.lineTo(0, h);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(w * 0.36, horizon); ctx.lineTo(w * 0.64, horizon);
+        ctx.lineTo(w, h); ctx.lineTo(0, h);
+        ctx.closePath(); ctx.fill();
 
-        // Разметка трассы
         ctx.strokeStyle = bgId === "gta2" ? "#f97316" : "#e2e8f0";
         ctx.lineWidth = 3;
-        const dashOffset = (t * 240) % 36;
-        for (let y = horizon + dashOffset; y < h; y += 36) {
-          ctx.beginPath();
-          ctx.moveTo(w / 2, y);
-          ctx.lineTo(w / 2, y + 14);
-          ctx.stroke();
+        const dash = (t * 230) % 34;
+        for (let y = horizon + dash; y < h; y += 34) {
+          ctx.beginPath(); ctx.moveTo(w / 2, y); ctx.lineTo(w / 2, y + 14); ctx.stroke();
         }
-
-        // Спорткар с задними фарами
-        const carX = w / 2 + Math.sin(t * 1.8) * (w * 0.24) - 24;
-        const carY = h - 54 + (bgId === "gta2" ? -Math.abs(Math.sin(t * 3)) * 26 : 0);
+        const cx = w / 2 + Math.sin(t * 1.8) * (w * 0.22) - 22;
+        const cy = h - 50 + (bgId === "gta2" ? -Math.abs(Math.sin(t * 3)) * 22 : 0);
         ctx.fillStyle = "#2563eb";
-        ctx.fillRect(carX, carY, 48, 22);
-        ctx.fillStyle = "#ef4444";
-        ctx.fillRect(carX + 4, carY + 14, 10, 4);
-        ctx.fillRect(carX + 34, carY + 14, 10, 4);
+        ctx.fillRect(cx, cy, 44, 20);
       } else if (bgId.startsWith("mc")) {
-        // Minecraft: паркур по блокам в небе
-        ctx.fillStyle = "#38bdf8";
+        ctx.fillStyle = "#1e3a5f";
         ctx.fillRect(0, 0, w, h);
-
-        // Облака
-        ctx.fillStyle = "rgba(255,255,255,0.7)";
-        ctx.fillRect(((t * 18) % (w + 80)) - 60, 22, 54, 14);
-        ctx.fillRect(((t * 12 + 120) % (w + 80)) - 60, 46, 44, 12);
-
-        // Блоки травы/камня
         for (let i = 0; i < 6; i++) {
           const bx = ((w - ((t * 95 + i * 75) % (w + 70))) - 35);
-          const by = h * 0.55 + Math.sin(i * 1.7) * 32;
-          ctx.fillStyle = "#78350f";
-          ctx.fillRect(bx, by, 42, 26);
-          ctx.fillStyle = "#22c55e";
-          ctx.fillRect(bx, by, 42, 7);
+          const by = h * 0.56 + Math.sin(i * 1.7) * 28;
+          ctx.fillStyle = "#78350f"; ctx.fillRect(bx, by, 40, 24);
+          ctx.fillStyle = "#22c55e"; ctx.fillRect(bx, by, 40, 6);
         }
-
-        // Прыгающий кубический персонаж
-        const py = h * 0.44 - Math.abs(Math.sin(t * 4.4)) * 34;
-        ctx.fillStyle = "#06b6d4";
-        ctx.fillRect(w * 0.34, py, 20, 28);
-        ctx.fillStyle = "#fde68a";
-        ctx.fillRect(w * 0.34 + 3, py - 12, 14, 12);
+        const py = h * 0.44 - Math.abs(Math.sin(t * 4.4)) * 30;
+        ctx.fillStyle = "#06b6d4"; ctx.fillRect(w * 0.34, py, 18, 24);
       } else {
-        // Паркур по крышам города
         ctx.fillStyle = "#111827";
         ctx.fillRect(0, 0, w, h);
-
         for (let i = 0; i < 4; i++) {
           const rx = ((w - ((t * 110 + i * 110) % (w + 110))) - 55);
-          const rh = 70 + (i % 3) * 24;
-          ctx.fillStyle = "#1f2937";
-          ctx.fillRect(rx, h - rh, 86, rh);
-          ctx.fillStyle = "#fbbf24";
-          ctx.fillRect(rx + 14, h - rh + 14, 10, 10);
-          ctx.fillRect(rx + 46, h - rh + 14, 10, 10);
+          const rh = 64 + (i % 3) * 20;
+          ctx.fillStyle = "#1f2937"; ctx.fillRect(rx, h - rh, 82, rh);
         }
-
-        const runnerY = h - 98 - Math.abs(Math.sin(t * 4.2)) * 32;
+        const ry = h - 88 - Math.abs(Math.sin(t * 4.2)) * 28;
         ctx.fillStyle = "#f97316";
-        ctx.beginPath();
-        ctx.arc(w * 0.35, runnerY, 11, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(w * 0.35, ry, 10, 0, Math.PI * 2); ctx.fill();
       }
     }
 
-    let animTime = 0;
-    let lastTs = performance.now();
-    function tickBackgrounds(now) {
-      const dt = (now - lastTs) / 1000;
-      lastTs = now;
-      animTime += dt;
+    const studioCanvas = document.getElementById("studioCanvas");
+    const studioCtx = studioCanvas.getContext("2d");
+    const modalCanvas = document.getElementById("modalCanvas");
+    const modalCtx = modalCanvas.getContext("2d");
 
-      const mainCanvas = document.getElementById("bgAnimCanvas");
-      if (!mainCanvas.classList.contains("hidden")) {
-        renderBackgroundScene(mainCanvas.getContext("2d"), mainCanvas.width, mainCanvas.height, selectedBg.id, animTime);
+    let lastFrameTime = performance.now();
+    function loop(now) {
+      const rawDt = (now - lastFrameTime) / 1000;
+      lastFrameTime = now;
+      const clampedDt = Math.min(rawDt, 0.05);
+      const effectiveDt = clampedDt * (0.5 + state.smoothness * 0.5);
+
+      if (state.playing) {
+        state.simTime += effectiveDt;
       }
 
-      if (document.getElementById("clipModal").classList.contains("open") && activeModalClipIndex >= 0) {
-        const clip = readyClips[activeModalClipIndex];
-        const mCanvas = document.getElementById("modalBgCanvas");
-        renderBackgroundScene(mCanvas.getContext("2d"), mCanvas.width, mCanvas.height, clip.bg.id, animTime);
+      drawScene(studioCtx, studioCanvas.width, studioCanvas.height, state.simTime, null);
+
+      if (document.getElementById("clipModal").classList.contains("open") && state.activeModalIndex >= 0) {
+        const clip = state.readyClips[state.activeModalIndex];
+        drawScene(modalCtx, modalCanvas.width, modalCanvas.height, state.simTime, clip);
       }
 
-      requestAnimationFrame(tickBackgrounds);
+      requestAnimationFrame(loop);
     }
-    requestAnimationFrame(tickBackgrounds);
+    requestAnimationFrame(loop);
 
-    // Запуск нарезки
-    let runningTimer = null;
+    document.getElementById("togglePlayBtn").addEventListener("click", () => {
+      state.playing = !state.playing;
+      document.getElementById("togglePlayBtn").textContent = state.playing ? "Пауза" : "Пуск";
+      if (state.playing) mainVideoEl.play().catch(() => {});
+      else mainVideoEl.pause();
+    });
+
+    document.getElementById("testSoundBtn").addEventListener("click", () => playSfx());
+
+    document.getElementById("copyTagsBtn").addEventListener("click", () => {
+      navigator.clipboard?.writeText(state.hashtags).catch(() => {});
+      playSfx("pop");
+    });
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      const data = JSON.stringify({
+        source: state.source.label,
+        quality: state.quality,
+        fps: state.fps,
+        bgPercent: state.bgPercent,
+        bg: state.selectedBg.name,
+        soundTrack: state.soundTrack,
+        readyClips: state.readyClips.map(c => ({
+          title: c.banner,
+          startSec: c.startSec,
+          endSec: c.endSec,
+          caption: c.caption
+        }))
+      }, null, 2);
+      const blob = new Blob([data], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "lvzh-cuts-project.json";
+      a.click();
+    });
+
+    document.getElementById("resetProjectBtn").addEventListener("click", () => {
+      state.bgPercent = 50;
+      state.zoom = 1.0;
+      state.bright = 1.0;
+      state.contrast = 1.0;
+      state.banner = "Смотри до конца";
+      state.caption = "Этот момент никто не ожидал";
+      document.getElementById("bannerInput").value = state.banner;
+      document.getElementById("captionInput").value = state.caption;
+      syncAllUI();
+    });
+
+    function createClipObjects(count, customStartSec) {
+      const startBase = customStartSec !== undefined ? customStartSec : Number(document.getElementById("startSecInput").value || 0);
+      const lenSec = Number(document.getElementById("clipLengthSelect").value || 30);
+      const gapSec = Number(document.getElementById("gapSecInput").value || 0);
+      const baseBanner = (document.getElementById("bannerInput").value || "Нарезка").trim();
+      const baseCaption = (document.getElementById("captionInput").value || "Момент").trim();
+
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        const sSec = startBase + i * (lenSec + gapSec);
+        const eSec = sSec + lenSec;
+        const title = state.autoNum && count > 1 ? `${baseBanner} · Часть ${i + 1}` : baseBanner;
+        list.push({
+          id: Date.now() + i + Math.random(),
+          partNum: i + 1,
+          banner: title,
+          caption: baseCaption,
+          startSec: sSec,
+          endSec: eSec,
+          quality: state.quality,
+          fps: state.fps,
+          bgPercent: state.bgPercent,
+          selectedBg: { ...state.selectedBg },
+          zoom: state.zoom,
+          bright: state.bright,
+          contrast: state.contrast,
+          mirror: state.mirror,
+          vignette: state.vignette,
+          bar: state.bar,
+          dividerColor: state.dividerColor,
+          dividerThick: state.dividerThick,
+          fontFamily: state.fontFamily,
+          subStyle: state.subStyle,
+          subPos: state.subPos,
+          fontSize: state.fontSize,
+          textColor: state.textColor,
+          boxColor: state.boxColor,
+          radius: state.radius,
+          caps: state.caps,
+          pulseText: state.pulseText,
+          source: { ...state.source }
+        });
+      }
+      return list;
+    }
+
+    function appendClipsToReady(newClips) {
+      state.readyClips = newClips.concat(state.readyClips);
+      renderReadyList();
+    }
+
+    // Запуск полной нарезки по шагам
+    let cutTimer = null;
     document.getElementById("startCutBtn").addEventListener("click", () => {
-      if (runningTimer) clearInterval(runningTimer);
-      const count = Number(document.getElementById("clipsCountSelect").value);
-      const lenSec = Number(document.getElementById("clipLengthSelect").value);
-      const baseBanner = document.getElementById("bannerInput").value.trim() || "Нарезка";
-      const baseCaption = document.getElementById("captionInput").value.trim() || "Смотри момент";
-      const fontFamily = document.getElementById("fontFamilySelect").value;
-      const style = document.getElementById("subStyleSelect").value;
-      const fontSize = Number(document.getElementById("fontSizeSelect").value);
-      const colorHex = document.getElementById("textColorInput").value;
-      const isCaps = document.getElementById("capsCheck").checked;
-
-      const items = document.querySelectorAll("#stepList .step-item");
-      items.forEach(li => {
-        li.classList.remove("done");
-        li.querySelector(".mark").textContent = "·";
+      if (cutTimer) clearInterval(cutTimer);
+      playSfx();
+      const count = Number(document.getElementById("clipsCountSelect").value || 5);
+      const stepEls = document.querySelectorAll("#stepList .step-item");
+      stepEls.forEach(el => {
+        el.classList.remove("done");
+        el.querySelector(".mark").textContent = "·";
       });
 
-      let idx = 0;
       document.getElementById("statWork").textContent = count;
       document.getElementById("statReady").textContent = 0;
 
-      runningTimer = setInterval(() => {
+      let idx = 0;
+      cutTimer = setInterval(() => {
         if (idx < STEPS.length) {
-          items[idx].classList.add("done");
-          items[idx].querySelector(".mark").textContent = "✓";
-          const pct = Math.round(((idx + 1) / STEPS.length) * 100);
+          stepEls[idx].classList.add("done");
+          stepEls[idx].querySelector(".mark").textContent = "✓";
           document.getElementById("stageLabel").textContent = STEPS[idx];
-          document.getElementById("percentLabel").textContent = pct + "%";
+          document.getElementById("percentLabel").textContent = Math.round(((idx + 1) / STEPS.length) * 100) + "%";
           idx++;
         } else {
-          clearInterval(runningTimer);
+          clearInterval(cutTimer);
+          const created = createClipObjects(count);
+          appendClipsToReady(created);
           document.getElementById("stageLabel").textContent = "Готово";
           document.getElementById("percentLabel").textContent = "100%";
           document.getElementById("statWork").textContent = 0;
           document.getElementById("statReady").textContent = count;
-
-          const created = [];
-          for (let i = 1; i <= count; i++) {
-            const startSec = (i - 1) * lenSec;
-            const endSec = i * lenSec;
-            created.push({
-              id: Date.now() + i,
-              partNum: i,
-              banner: `${baseBanner} (Часть ${i})`,
-              caption: baseCaption,
-              fontFamily,
-              style,
-              fontSize,
-              colorHex,
-              isCaps,
-              bg: { ...selectedBg },
-              bgPercent,
-              startSec,
-              endSec,
-              source: { ...currentSource }
-            });
-          }
-          readyClips = created.concat(readyClips);
-          renderReadyList();
         }
-      }, 360);
+      }, 280);
     });
 
-    function fmtTime(sec) {
+    // Ручное добавление 1 сегмента сразу в «Готовые»
+    document.getElementById("addSingleSegmentBtn").addEventListener("click", () => {
+      playSfx("pop");
+      const seg = createClipObjects(1);
+      appendClipsToReady(seg);
+      document.getElementById("statReady").textContent = state.readyClips.length;
+    });
+
+    function fmtSec(sec) {
       const m = Math.floor(sec / 60);
-      const s = sec % 60;
+      const s = Math.floor(sec % 60);
       return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
     }
 
     function renderReadyList() {
-      document.getElementById("readyBadgeCount").textContent = readyClips.length;
+      document.getElementById("readyBadgeCount").textContent = state.readyClips.length;
       const wrap = document.getElementById("readyList");
-      if (!readyClips.length) {
-        wrap.textContent = "Пока нет готовых роликов. Запусти нарезку на вкладке «Нарезка».";
+      if (!state.readyClips.length) {
+        wrap.textContent = "Пока нет готовых нарезок.";
         return;
       }
       wrap.innerHTML = "";
-      readyClips.forEach((clip, index) => {
+      state.readyClips.forEach((clip, i) => {
         const row = document.createElement("div");
         row.className = "ready-item";
         row.innerHTML = `
-          <div>
+          <div class="ready-item-main">
             <div class="ready-item-title">${clip.banner}</div>
-            <div class="ready-item-meta">Таймкод: ${fmtTime(clip.startSec)} – ${fmtTime(clip.endSec)} · Фон: ${clip.bg.name} (${clip.bgPercent}%)</div>
+            <div class="ready-item-meta">${fmtSec(clip.startSec)} – ${fmtSec(clip.endSec)} · ${clip.quality}p · ${clip.fps} FPS · Фон: ${clip.selectedBg.name}</div>
           </div>
-          <button class="btn" type="button">Открыть</button>
+          <div style="display:flex; gap:6px;">
+            <button class="btn open-clip-btn" type="button">Открыть</button>
+            <button class="btn del-clip-btn" type="button">Удалить</button>
+          </div>
         `;
-        row.addEventListener("click", () => openClipModal(index));
+        row.querySelector(".ready-item-main").addEventListener("click", () => openModal(i));
+        row.querySelector(".open-clip-btn").addEventListener("click", () => openModal(i));
+        row.querySelector(".del-clip-btn").addEventListener("click", () => {
+          state.readyClips.splice(i, 1);
+          renderReadyList();
+        });
         wrap.appendChild(row);
       });
     }
 
-    function openClipModal(index) {
-      activeModalClipIndex = index;
-      const clip = readyClips[index];
+    function openModal(index) {
+      state.activeModalIndex = index;
+      const clip = state.readyClips[index];
       document.getElementById("modalClipTitle").textContent = clip.banner;
       document.getElementById("modalClipMeta").textContent =
-        `Таймкод: ${fmtTime(clip.startSec)} – ${fmtTime(clip.endSec)} · Фон: ${clip.bg.name}`;
+        `Интервал: ${fmtSec(clip.startSec)} – ${fmtSec(clip.endSec)} · ${clip.quality}p · ${clip.fps} FPS`;
       document.getElementById("modalEditBanner").value = clip.banner;
       document.getElementById("modalEditCaption").value = clip.caption;
-
-      const mBanner = document.getElementById("modalBanner");
-      mBanner.textContent = clip.banner;
-      mBanner.style.fontFamily = clip.fontFamily;
-
-      const mCaption = document.getElementById("modalCaption");
-      applyTextStylesToElement(
-        mCaption,
-        clip.caption,
-        clip.style,
-        clip.fontFamily,
-        clip.fontSize,
-        clip.colorHex,
-        clip.isCaps
-      );
-
-      const mBot = document.getElementById("modalBottom");
-      if (clip.bgPercent === 0) {
-        mBot.style.display = "none";
-      } else {
-        mBot.style.display = "block";
-        mBot.style.height = clip.bgPercent + "%";
+      if (clip.source.type === "file" && clip.source.fileUrl) {
+        mainVideoEl.src = clip.source.fileUrl;
+        mainVideoEl.currentTime = clip.startSec;
+        mainVideoEl.play().catch(() => {});
       }
-      document.getElementById("modalBgBadge").textContent = clip.bg.name;
-
-      const mVid = document.getElementById("modalTopVideo");
-      const mYt = document.getElementById("modalTopYt");
-      mVid.classList.add("hidden");
-      mYt.classList.add("hidden");
-
-      if (clip.source.type === "youtube" && clip.source.ytId) {
-        mYt.src = `https://www.youtube.com/embed/${clip.source.ytId}?autoplay=1&mute=1&start=${clip.startSec}`;
-        mYt.classList.remove("hidden");
-      } else if ((clip.source.type === "file" || clip.source.type === "direct") && clip.source.url) {
-        mVid.src = clip.source.url;
-        mVid.currentTime = clip.startSec;
-        mVid.classList.remove("hidden");
-        mVid.play().catch(() => {});
-      }
-
       document.getElementById("clipModal").classList.add("open");
     }
 
-    document.getElementById("modalSaveTextBtn").addEventListener("click", () => {
-      if (activeModalClipIndex < 0) return;
-      const clip = readyClips[activeModalClipIndex];
+    document.getElementById("modalApplyBtn").addEventListener("click", () => {
+      if (state.activeModalIndex < 0) return;
+      const clip = state.readyClips[state.activeModalIndex];
       clip.banner = document.getElementById("modalEditBanner").value.trim() || clip.banner;
       clip.caption = document.getElementById("modalEditCaption").value.trim() || clip.caption;
-      openClipModal(activeModalClipIndex);
+      document.getElementById("modalClipTitle").textContent = clip.banner;
       renderReadyList();
     });
 
     document.getElementById("modalCloseBtn").addEventListener("click", () => {
       document.getElementById("clipModal").classList.remove("open");
-      document.getElementById("modalTopYt").src = "";
-      document.getElementById("modalTopVideo").pause();
-      activeModalClipIndex = -1;
+      state.activeModalIndex = -1;
     });
 
-    // Экспорт выбранной нарезки в .webm
-    document.getElementById("modalDownloadBtn").addEventListener("click", () => {
-      if (activeModalClipIndex < 0) return;
-      const clip = readyClips[activeModalClipIndex];
-      const offCanvas = document.createElement("canvas");
-      offCanvas.width = 540;
-      offCanvas.height = 960;
-      const octx = offCanvas.getContext("2d");
+    // Реальный рендер выбранной нарезки с учётом качества (480 / 720 / 1080) и FPS
+    document.getElementById("modalExportWebmBtn").addEventListener("click", () => {
+      if (state.activeModalIndex < 0) return;
+      const clip = state.readyClips[state.activeModalIndex];
+      const targetH = Number(clip.quality) || 720;
+      const targetW = Math.round((targetH * 9) / 16);
+      const targetFps = Number(clip.fps) || 30;
 
-      const stream = offCanvas.captureStream(30);
+      const off = document.createElement("canvas");
+      off.width = targetW;
+      off.height = targetH;
+      const octx = off.getContext("2d");
+
+      const stream = off.captureStream(targetFps);
       const recorder = new MediaRecorder(stream, { mimeType: "video/webm" });
       const chunks = [];
       recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
@@ -1485,57 +1796,27 @@ HTML_CONTENT = r"""<!DOCTYPE html>
         const blob = new Blob(chunks, { type: "video/webm" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = `lvzh-cut-part-${clip.partNum}.webm`;
+        a.download = `lvzh-cut-${clip.quality}p-${clip.partNum}.webm`;
         a.click();
       };
 
-      const topVid = document.getElementById("modalTopVideo");
-      let frameT = 0;
+      let localT = 0;
+      const stepMs = Math.round(1000 / targetFps);
       recorder.start();
       const iv = setInterval(() => {
-        frameT += 0.033;
-        const botH = clip.bgPercent === 0 ? 0 : Math.round(960 * (clip.bgPercent / 100));
-        const topH = 960 - botH;
-
-        octx.fillStyle = "#11131a";
-        octx.fillRect(0, 0, 540, topH);
-        if (!topVid.classList.contains("hidden") && topVid.readyState >= 2) {
-          octx.drawImage(topVid, 0, 0, 540, topH);
-        }
-
-        if (botH > 0) {
-          octx.save();
-          octx.beginPath();
-          octx.rect(0, topH, 540, botH);
-          octx.clip();
-          octx.translate(0, topH);
-          renderBackgroundScene(octx, 540, botH, clip.bg.id, frameT);
-          octx.restore();
-        }
-
-        // Плашка сверху
-        octx.fillStyle = "rgba(11, 12, 16, 0.88)";
-        octx.fillRect(36, 36, 468, 52);
-        octx.fillStyle = "#ffffff";
-        octx.font = "bold 20px sans-serif";
-        octx.textAlign = "center";
-        octx.fillText(clip.banner.slice(0, 34), 270, 68);
-
-        // Субтитры
-        const txt = clip.isCaps ? clip.caption.toUpperCase() : clip.caption;
-        octx.fillStyle = clip.colorHex;
-        octx.font = "bold 26px sans-serif";
-        octx.fillText(txt.slice(0, 30), 270, topH - 36);
-      }, 33);
+        localT += 1 / targetFps;
+        drawScene(octx, targetW, targetH, localT, clip);
+      }, stepMs);
 
       setTimeout(() => {
         clearInterval(iv);
         if (recorder.state !== "inactive") recorder.stop();
-      }, 4000);
+      }, 3000);
     });
 
     renderBgList();
-    updatePreview();
+    bindControls();
+    syncAllUI();
   </script>
 </body>
 </html>
