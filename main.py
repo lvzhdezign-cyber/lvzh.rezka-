@@ -1,8 +1,9 @@
 import os
-import sys
+import shutil
+import subprocess
 import tempfile
 import threading
-import webbrowser
+import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 HTML_CONTENT = r"""<!DOCTYPE html>
@@ -1073,15 +1074,31 @@ def start_local_server(directory):
     return server, port
 
 
+def find_app_browser():
+    candidates = [
+        shutil.which("msedge"),
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        shutil.which("chrome"),
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    ]
+    for path in candidates:
+        if path and os.path.exists(path):
+            return path
+    return None
+
+
 def main():
     temp_dir = tempfile.mkdtemp(prefix="vibe_clipper_")
     index_path = os.path.join(temp_dir, "index.html")
     with open(index_path, "w", encoding="utf-8") as f:
         f.write(HTML_CONTENT)
 
-    _, port = start_local_server(temp_dir)
+    server, port = start_local_server(temp_dir)
     url = f"http://127.0.0.1:{port}/index.html"
 
+    # 1. Пробуем нативное окно pywebview, если установлено
     try:
         import webview
         webview.create_window(
@@ -1093,9 +1110,58 @@ def main():
             background_color="#06070d",
         )
         webview.start()
+        server.shutdown()
+        return
     except Exception:
-        webbrowser.open(url)
-        input("Студия запущена в браузере. Нажмите Enter для выхода...")
+        pass
+
+    # 2. Иначе запускаем отдельное окно приложения (--app) без вкладок и адресной строки
+    browser = find_app_browser()
+    profile_dir = tempfile.mkdtemp(prefix="vibe_app_profile_")
+    if browser:
+        proc = subprocess.Popen([
+            browser,
+            f"--app={url}",
+            f"--user-data-dir={profile_dir}",
+            "--window-size=1360,860",
+        ])
+        try:
+            while proc.poll() is None:
+                time.sleep(0.5)
+        finally:
+            server.shutdown()
+    else:
+        import tkinter as tk
+        root = tk.Tk()
+        root.title("VIBE CLIPPER PRO")
+        root.geometry("460x180")
+        root.configure(bg="#06070d")
+        tk.Label(
+            root,
+            text="VIBE CLIPPER PRO запущен",
+            fg="#00f5d4",
+            bg="#06070d",
+            font=("Segoe UI", 14, "bold"),
+        ).pack(pady=(24, 6))
+        tk.Label(
+            root,
+            text=url,
+            fg="#f8fafc",
+            bg="#06070d",
+            font=("Segoe UI", 10),
+        ).pack(pady=4)
+        tk.Button(
+            root,
+            text="Закрыть приложение",
+            command=root.destroy,
+            bg="#8b5cf6",
+            fg="#ffffff",
+            relief="flat",
+            padx=16,
+            pady=8,
+        ).pack(pady=16)
+        root.mainloop()
+        server.shutdown()
 
 
 if __name__ == "__main__":
