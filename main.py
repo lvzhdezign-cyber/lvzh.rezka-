@@ -11,1049 +11,919 @@ HTML_CONTENT = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VIBE CLIPPER PRO - Студия нарезки Shorts / Reels / TikTok</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <title>LVZH CUTS - Студия нарезок</title>
   <style>
     :root {
-      --bg-deep: #06070d;
-      --bg-panel: rgba(15, 18, 32, 0.62);
-      --bg-card: rgba(24, 29, 52, 0.55);
-      --border-glass: rgba(255, 255, 255, 0.14);
-      --neon-cyan: #00f5d4;
-      --neon-pink: #ff2a85;
-      --neon-purple: #8b5cf6;
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
+      --bg: #0b0c10;
+      --surface: #12141b;
+      --surface-2: #181b24;
+      --border: #252936;
+      --text: #f3f4f6;
+      --muted: #8b92a5;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --ok: #22c55e;
     }
 
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      user-select: none;
     }
 
     body {
-      font-family: 'Montserrat', sans-serif;
-      background-color: var(--bg-deep);
-      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
       min-height: 100vh;
-      overflow-x: hidden;
-      position: relative;
+      line-height: 1.45;
     }
 
-    .ambient-canvas {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
-      overflow: hidden;
-    }
-
-    .flare {
-      position: absolute;
-      border-radius: 50%;
-      filter: blur(95px);
-      opacity: 0.55;
-      mix-blend-mode: screen;
-      animation: floatFlare 14s ease-in-out infinite alternate;
-    }
-
-    .flare-1 {
-      width: 520px;
-      height: 520px;
-      top: -140px;
-      left: -100px;
-      background: radial-gradient(circle, rgba(255, 42, 133, 0.85) 0%, rgba(139, 92, 246, 0) 70%);
-    }
-
-    .flare-2 {
-      width: 600px;
-      height: 600px;
-      bottom: -180px;
-      right: -120px;
-      background: radial-gradient(circle, rgba(0, 245, 212, 0.75) 0%, rgba(59, 130, 246, 0) 70%);
-      animation-delay: -5s;
-    }
-
-    .flare-3 {
-      width: 420px;
-      height: 420px;
-      top: 35%;
-      left: 42%;
-      background: radial-gradient(circle, rgba(139, 92, 246, 0.7) 0%, rgba(255, 209, 102, 0) 70%);
-      animation-duration: 18s;
-    }
-
-    .anamorphic-beam {
-      position: fixed;
-      top: 18%;
-      left: -20%;
-      width: 140%;
-      height: 3px;
-      background: linear-gradient(90deg, transparent 0%, rgba(0, 245, 212, 0.15) 30%, rgba(255, 255, 255, 0.85) 50%, rgba(255, 42, 133, 0.2) 70%, transparent 100%);
-      filter: blur(2px);
-      box-shadow: 0 0 28px 6px rgba(0, 245, 212, 0.45), 0 0 60px 14px rgba(139, 92, 246, 0.35);
-      opacity: 0.65;
-      pointer-events: none;
-      z-index: 0;
-      animation: beamPulse 7s ease-in-out infinite alternate;
-    }
-
-    @keyframes floatFlare {
-      0% { transform: translate(0, 0) scale(1); }
-      50% { transform: translate(45px, 30px) scale(1.12); }
-      100% { transform: translate(-30px, 50px) scale(0.95); }
-    }
-
-    @keyframes beamPulse {
-      0% { opacity: 0.35; transform: scaleX(0.95) translateY(0); }
-      100% { opacity: 0.85; transform: scaleX(1.04) translateY(8px); }
-    }
-
-    .glossy-box {
-      position: relative;
-      background: var(--bg-panel);
-      backdrop-filter: blur(22px) saturate(160%);
-      -webkit-backdrop-filter: blur(22px) saturate(160%);
-      border: 1px solid var(--border-glass);
-      box-shadow:
-        0 20px 50px rgba(0, 0, 0, 0.55),
-        inset 0 1px 1px rgba(255, 255, 255, 0.25);
-      overflow: hidden;
-    }
-
-    .glossy-box::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: -120%;
-      width: 70%;
-      height: 100%;
-      background: linear-gradient(
-        115deg,
-        transparent 0%,
-        rgba(255, 255, 255, 0.04) 40%,
-        rgba(255, 255, 255, 0.18) 50%,
-        rgba(255, 255, 255, 0.04) 60%,
-        transparent 100%
-      );
-      transform: skewX(-20deg);
-      transition: left 0.85s ease;
-      pointer-events: none;
-    }
-
-    .glossy-box:hover::before {
-      left: 160%;
-    }
-
-    header {
-      position: relative;
-      z-index: 10;
+    .topbar {
+      height: 56px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 14px 26px;
-      margin: 14px 18px 0;
-      border-radius: 20px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
 
-    .logo-wrap {
+    .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
 
-    .logo-badge {
-      width: 42px;
-      height: 42px;
-      border-radius: 14px;
-      background: linear-gradient(135deg, var(--neon-pink), var(--neon-purple), var(--neon-cyan));
+    .brand-logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
       display: grid;
       place-items: center;
-      font-family: 'Unbounded', sans-serif;
-      font-weight: 900;
-      font-size: 18px;
-      color: #fff;
-      box-shadow: 0 0 24px rgba(255, 42, 133, 0.65), inset 0 2px 4px rgba(255,255,255,0.6);
     }
 
-    .logo-title {
-      font-family: 'Unbounded', sans-serif;
-      font-weight: 900;
-      font-size: 18px;
-      letter-spacing: 0.5px;
-      background: linear-gradient(90deg, #fff 0%, var(--neon-cyan) 50%, var(--neon-pink) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+    .brand-name {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
     }
 
-    .logo-sub {
-      font-size: 11px;
-      color: var(--text-muted);
-      font-weight: 600;
-      letter-spacing: 0.8px;
-      text-transform: uppercase;
+    .brand-tag {
+      font-size: 12px;
+      color: var(--muted);
     }
 
-    .header-actions {
+    .nav-tabs {
       display: flex;
-      align-items: center;
-      gap: 12px;
+      gap: 6px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
     }
 
-    .btn-gloss {
-      position: relative;
+    .nav-tab {
+      background: transparent;
       border: none;
-      border-radius: 14px;
-      padding: 11px 20px;
-      font-family: 'Montserrat', sans-serif;
-      font-weight: 800;
+      color: var(--muted);
       font-size: 13px;
-      color: #fff;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 7px;
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      box-shadow: 0 6px 20px rgba(0,0,0,0.35), inset 0 1px 1px rgba(255,255,255,0.3);
-      transition: all 0.22s ease;
-      overflow: hidden;
     }
 
-    .btn-gloss:hover {
-      transform: translateY(-2px);
-      border-color: var(--neon-cyan);
-      box-shadow: 0 10px 26px rgba(0, 245, 212, 0.3), inset 0 1px 2px rgba(255,255,255,0.5);
+    .nav-tab.active {
+      background: var(--surface-2);
+      color: var(--text);
     }
 
-    .btn-primary {
-      background: linear-gradient(135deg, #ff2a85 0%, #8b5cf6 52%, #00f5d4 100%);
-      background-size: 200% 200%;
-      animation: gradientShift 5s ease infinite;
-      border: 1px solid rgba(255,255,255,0.45);
-      box-shadow: 0 0 28px rgba(255, 42, 133, 0.55), inset 0 2px 3px rgba(255,255,255,0.65);
-    }
-
-    @keyframes gradientShift {
-      0% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
-    }
-
-    .studio-grid {
-      position: relative;
-      z-index: 5;
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px;
       display: grid;
-      grid-template-columns: 340px 1fr 340px;
-      gap: 18px;
-      padding: 18px;
-      min-height: calc(100vh - 96px);
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
     }
 
-    @media (max-width: 1180px) {
-      .studio-grid {
+    @media (max-width: 960px) {
+      .container {
         grid-template-columns: 1fr;
       }
     }
 
-    .panel {
-      border-radius: 24px;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
     }
 
-    .panel-title {
-      font-family: 'Unbounded', sans-serif;
-      font-size: 13px;
-      font-weight: 800;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .panel-title span.dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: var(--neon-cyan);
-      box-shadow: 0 0 12px var(--neon-cyan);
-    }
-
-    .upload-zone {
-      border: 1.5px dashed rgba(0, 245, 212, 0.45);
-      border-radius: 18px;
-      padding: 16px;
-      text-align: center;
-      background: rgba(0, 245, 212, 0.04);
-      cursor: pointer;
-      transition: all 0.25s ease;
-      position: relative;
-    }
-
-    .upload-zone:hover {
-      background: rgba(0, 245, 212, 0.11);
-      border-color: var(--neon-cyan);
-      box-shadow: 0 0 24px rgba(0, 245, 212, 0.22);
-      transform: translateY(-1px);
-    }
-
-    .upload-zone.pink {
-      border-color: rgba(255, 42, 133, 0.45);
-      background: rgba(255, 42, 133, 0.04);
-    }
-
-    .upload-zone.pink:hover {
-      background: rgba(255, 42, 133, 0.11);
-      border-color: var(--neon-pink);
-      box-shadow: 0 0 24px rgba(255, 42, 133, 0.25);
-    }
-
-    .upload-zone h4 {
-      font-size: 13px;
-      font-weight: 800;
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
       margin-bottom: 4px;
     }
 
-    .upload-zone p {
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-
-    .control-group {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      background: var(--bg-card);
-      padding: 14px;
-      border-radius: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
-    .control-label {
-      display: flex;
-      justify-content: space-between;
+    .card-sub {
       font-size: 12px;
-      font-weight: 700;
-      color: #e2e8f0;
+      color: var(--muted);
+      margin-bottom: 14px;
     }
 
-    .control-label span.val {
-      color: var(--neon-cyan);
-      font-weight: 800;
+    .seg-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
     }
 
-    input[type="text"], textarea, select {
-      width: 100%;
-      background: rgba(7, 9, 18, 0.75);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 12px;
-      padding: 10px 12px;
-      color: #fff;
-      font-family: 'Montserrat', sans-serif;
+    .seg-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 9px 12px;
+      border-radius: 9px;
       font-size: 13px;
-      font-weight: 600;
-      outline: none;
-    }
-
-    input[type="text"]:focus, textarea:focus {
-      border-color: var(--neon-cyan);
-      box-shadow: 0 0 16px rgba(0, 245, 212, 0.25);
-    }
-
-    input[type="range"] {
-      -webkit-appearance: none;
-      width: 100%;
-      height: 6px;
-      border-radius: 99px;
-      background: rgba(255, 255, 255, 0.14);
-      outline: none;
-    }
-
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple));
-      border: 2px solid #fff;
-      box-shadow: 0 0 14px var(--neon-cyan);
+      font-weight: 500;
       cursor: pointer;
     }
 
-    .chip-row {
+    .seg-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"], select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    input[type="text"]:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    .url-box {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      border-color: #3a4156;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      width: 100%;
+      padding: 12px;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+
+    .video-preview-box {
+      margin-top: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: none;
+    }
+
+    .video-preview-box.visible {
+      display: block;
+    }
+
+    .video-preview-box video,
+    .video-preview-box iframe {
+      width: 100%;
+      height: 210px;
+      border: none;
+      display: block;
+      background: #000;
+    }
+
+    .video-meta {
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--border);
+    }
+
+    .ratio-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .ratio-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 6px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .ratio-item strong {
+      display: block;
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+
+    .ratio-item.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+
+    .bg-filter-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .pill {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 99px;
+      cursor: pointer;
+    }
+
+    .pill.active {
+      border-color: var(--accent);
+      color: var(--text);
+      background: var(--accent-soft);
+    }
+
+    .bg-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
     }
 
-    .chip {
-      padding: 9px 6px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #cbd5e1;
-      font-size: 11px;
-      font-weight: 800;
-      text-align: center;
+    .bg-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
       cursor: pointer;
-      transition: all 0.2s ease;
+      font-size: 12px;
     }
 
-    .chip.active {
-      background: linear-gradient(135deg, rgba(255, 42, 133, 0.35), rgba(0, 245, 212, 0.35));
-      border-color: var(--neon-cyan);
-      color: #fff;
-      box-shadow: 0 0 18px rgba(0, 245, 212, 0.3);
+    .bg-card.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
     }
 
-    .stage-center {
+    .bg-card .bg-cat {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-top: 1px solid var(--border);
+      margin-top: 10px;
+      font-size: 13px;
+    }
+
+    .phone-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .phone {
+      width: 280px;
+      height: 498px;
+      background: #050608;
+      border: 2px solid #2b3040;
+      border-radius: 24px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .split-top {
+      flex: 1;
+      background: #141720;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .phone-frame {
+      justify-content: center;
+      padding: 12px;
+      text-align: center;
       position: relative;
-      width: 330px;
-      height: 586px;
-      border-radius: 34px;
-      padding: 10px;
-      background: linear-gradient(145deg, rgba(255,255,255,0.28), rgba(255,255,255,0.04));
-      box-shadow:
-        0 30px 70px rgba(0, 0, 0, 0.75),
-        0 0 50px rgba(139, 92, 246, 0.35),
-        inset 0 1px 2px rgba(255, 255, 255, 0.6);
+      overflow: hidden;
     }
 
-    .phone-frame::after {
-      content: "";
+    .split-top video {
       position: absolute;
-      inset: 10px;
-      border-radius: 26px;
-      background: linear-gradient(125deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.03) 32%, transparent 55%);
-      pointer-events: none;
-      z-index: 4;
-    }
-
-    canvas#previewCanvas {
+      inset: 0;
       width: 100%;
       height: 100%;
-      border-radius: 26px;
-      background: #090b14;
-      display: block;
+      object-fit: cover;
+      opacity: 0.75;
     }
 
-    .timeline-bar {
-      width: 100%;
-      max-width: 560px;
-      border-radius: 20px;
-      padding: 14px 18px;
+    .banner-overlay {
+      position: relative;
+      z-index: 2;
+      background: rgba(11, 12, 16, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      max-width: 92%;
+    }
+
+    .caption-overlay {
+      position: relative;
+      z-index: 2;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      max-width: 92%;
+    }
+
+    .caption-overlay.yellow {
+      background: #facc15;
+      color: #111;
+    }
+
+    .caption-overlay.white-box {
+      background: #fff;
+      color: #111;
+    }
+
+    .caption-overlay.clean {
+      color: #fff;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+
+    .split-bottom {
+      height: 50%;
+      background: #0f121a;
+      border-top: 2px solid var(--accent);
       display: flex;
       flex-direction: column;
-      gap: 10px;
-    }
-
-    .playback-row {
-      display: flex;
       align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 12px;
+      gap: 4px;
+    }
+
+    .progress-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .progress-head {
+      display: flex;
       justify-content: space-between;
-      gap: 12px;
-    }
-
-    .time-pill {
-      font-family: 'Unbounded', sans-serif;
-      font-size: 11px;
-      padding: 6px 12px;
-      border-radius: 99px;
-      background: rgba(0, 245, 212, 0.14);
-      border: 1px solid rgba(0, 245, 212, 0.35);
-      color: var(--neon-cyan);
-    }
-
-    .status-toast {
-      position: fixed;
-      bottom: 22px;
-      right: 22px;
-      z-index: 99;
-      padding: 14px 20px;
-      border-radius: 16px;
-      background: rgba(12, 16, 30, 0.92);
-      border: 1px solid var(--neon-cyan);
-      box-shadow: 0 0 30px rgba(0, 245, 212, 0.4);
       font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .step-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .step-item.done {
+      color: var(--text);
+    }
+
+    .step-item .mark {
+      display: inline-block;
+      width: 16px;
+      color: var(--ok);
       font-weight: 700;
+    }
+
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+      text-align: center;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px;
+    }
+
+    .stat-box strong {
+      display: block;
+      font-size: 15px;
+    }
+
+    .stat-box span {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .hidden {
       display: none;
     }
   </style>
 </head>
 <body>
-
-  <div class="ambient-canvas">
-    <div class="flare flare-1"></div>
-    <div class="flare flare-2"></div>
-    <div class="flare flare-3"></div>
-    <div class="anamorphic-beam"></div>
-  </div>
-
-  <header class="glossy-box">
-    <div class="logo-wrap">
-      <div class="logo-badge">VC</div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M5 5L19 19M19 5L5 19" stroke="#3b82f6" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="12" cy="12" r="3" fill="#f3f4f6"/>
+        </svg>
+      </div>
       <div>
-        <div class="logo-title">VIBE CLIPPER PRO</div>
-        <div class="logo-sub">Glossy Shorts &amp; Split-Screen Studio</div>
+        <div class="brand-name">LVZH CUTS</div>
+        <div class="brand-tag">Студия нарезок</div>
       </div>
     </div>
 
-    <div class="header-actions">
-      <button class="btn-gloss" id="demoModeBtn">✨ Демо-режим</button>
-      <button class="btn-gloss btn-primary" id="exportBtn">⚡ Скачать клип (.webm)</button>
+    <div class="nav-tabs">
+      <button class="nav-tab active" data-tab="studio">Нарезка</button>
+      <button class="nav-tab" data-tab="ready">Готовые</button>
+      <button class="nav-tab" data-tab="profile">Профиль</button>
     </div>
   </header>
 
-  <main class="studio-grid">
-    <section class="panel glossy-box">
-      <div class="panel-title"><span class="dot"></span> 1. Видео и Split-Screen</div>
+  <main id="tab-studio" class="container">
+    <div>
+      <div class="card">
+        <div class="card-title">Исходное видео</div>
+        <div class="card-sub">Вставь ссылку на YouTube / Twitch / Kick или прямой видеофайл</div>
 
-      <label class="upload-zone" for="mainVideoInput">
-        <h4>🎬 Основное видео (верх)</h4>
-        <p id="mainVideoName">Нажми, чтобы выбрать MP4 / WebM</p>
-        <input type="file" id="mainVideoInput" accept="video/*" hidden />
-      </label>
+        <div class="seg-row">
+          <button class="seg-btn active" id="modeLinkBtn">Ссылка</button>
+          <button class="seg-btn" id="modeFileBtn">С устройства</button>
+        </div>
 
-      <label class="upload-zone pink" for="bgVideoInput">
-        <h4>🎮 Геймплей фон (низ)</h4>
-        <p id="bgVideoName">Subway / паркур / свой MP4 (сейчас встроенный раннер)</p>
-        <input type="file" id="bgVideoInput" accept="video/*" hidden />
-      </label>
+        <div id="linkInputWrap">
+          <label for="videoUrlInput">Ссылка на видео</label>
+          <div class="url-box">
+            <input type="text" id="videoUrlInput" placeholder="https://www.youtube.com/watch?v=... или ссылка на .mp4" />
+            <button class="btn" id="loadUrlBtn">Показать</button>
+          </div>
+        </div>
 
-      <div class="control-group">
-        <div class="control-label"><span>Режим экрана</span></div>
-        <div class="chip-row" id="layoutChips">
-          <div class="chip active" data-layout="split">50/50 Split</div>
-          <div class="chip" data-layout="top70">70/30 Фокус</div>
-          <div class="chip" data-layout="full">Полный 9:16</div>
+        <div id="fileInputWrap" class="hidden">
+          <label for="localVideoFile">Выбрать видеофайл</label>
+          <input type="file" id="localVideoFile" accept="video/*" />
+        </div>
+
+        <div class="video-preview-box" id="sourcePreviewBox">
+          <video id="sourceHtmlVideo" controls muted playsinline class="hidden"></video>
+          <iframe id="sourceYtFrame" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen class="hidden"></iframe>
+          <div class="video-meta">
+            <span id="sourceStatusText">Видео подключено</span>
+            <span id="sourceTypeBadge">Источник</span>
+          </div>
         </div>
       </div>
 
-      <div class="control-group">
-        <div class="control-label">
-          <span>Интенсивность бликов AE</span>
-          <span class="val" id="flareVal">75%</span>
+      <div class="card">
+        <div class="card-title">Фон снизу и доля экрана</div>
+        <div class="card-sub">Сколько места занимает нижний фон и какой геймплей поставить</div>
+
+        <label>Сколько занимает фон снизу</label>
+        <div class="ratio-grid" id="ratioGrid">
+          <div class="ratio-item active" data-bg="50"><strong>50%</strong>Половина</div>
+          <div class="ratio-item" data-bg="60"><strong>60%</strong>Больше фон</div>
+          <div class="ratio-item" data-bg="70"><strong>70%</strong>Фокус низ</div>
+          <div class="ratio-item" data-bg="0"><strong>0%</strong>Целиком</div>
         </div>
-        <input type="range" id="flareSlider" min="0" max="100" value="75" />
-      </div>
 
-      <div class="control-group">
-        <div class="control-label">
-          <span>Зум основного видео</span>
-          <span class="val" id="zoomVal">105%</span>
-        </div>
-        <input type="range" id="zoomSlider" min="100" max="160" value="105" />
-      </div>
-    </section>
-
-    <section class="stage-center">
-      <div class="phone-frame">
-        <canvas id="previewCanvas" width="540" height="960"></canvas>
-      </div>
-
-      <div class="timeline-bar glossy-box">
-        <div class="playback-row">
-          <button class="btn-gloss" id="playPauseBtn">⏸ Пауза</button>
-          <span class="time-pill" id="timeDisplay">00:00.0 / 00:15.0</span>
-          <button class="btn-gloss" id="resetBtn">↺ В начало</button>
-        </div>
-        <input type="range" id="seekSlider" min="0" max="1000" value="0" />
-      </div>
-    </section>
-
-    <section class="panel glossy-box">
-      <div class="panel-title"><span class="dot" style="background: var(--neon-pink); box-shadow: 0 0 12px var(--neon-pink);"></span> 2. Плашка и Субтитры</div>
-
-      <div class="control-group">
-        <div class="control-label"><span>Верхний цепляющий баннер</span></div>
-        <input type="text" id="bannerText" value="ЭТОТ МОМЕНТ ВЗОРВАЛ ИНТЕРНЕТ 🔥" />
-      </div>
-
-      <div class="control-group">
-        <div class="control-label"><span>Текст субтитров по центру</span></div>
-        <textarea id="captionText" rows="2">СМОТРИ ДО КОНЦА, ЧТО ОН СДЕЛАЛ...</textarea>
-      </div>
-
-      <div class="control-group">
-        <div class="control-label"><span>Стиль текста</span></div>
-        <div class="chip-row" id="styleChips">
-          <div class="chip active" data-style="neon">Неон Glow</div>
-          <div class="chip" data-style="gold">Золото + Тень</div>
-          <div class="chip" data-style="comic">Мульт Поп</div>
+        <div style="margin-top: 14px;">
+          <label>Выбор фона</label>
+          <div class="bg-filter-row" id="bgFilterRow">
+            <button class="pill active" data-cat="all">Все</button>
+            <button class="pill" data-cat="subway">Subway Surfers</button>
+            <button class="pill" data-cat="gta">GTA</button>
+            <button class="pill" data-cat="minecraft">Minecraft</button>
+            <button class="pill" data-cat="parkour">Паркур</button>
+          </div>
+          <div class="bg-grid" id="bgGrid"></div>
         </div>
       </div>
 
-      <div class="control-group">
-        <div class="control-label">
-          <span>Размер субтитров</span>
-          <span class="val" id="fontSizeVal">42px</span>
-        </div>
-        <input type="range" id="fontSizeSlider" min="26" max="64" value="42" />
-      </div>
+      <div class="card">
+        <div class="card-title">Заголовок и субтитры</div>
+        <div class="card-sub">Текст плашки сверху, стиль субтитров и количество клипов</div>
 
-      <div class="control-group">
-        <div class="control-label">
-          <span>Длительность клипа (сек)</span>
-          <span class="val" id="clipDurVal">15 сек</span>
+        <div style="margin-bottom: 12px;">
+          <label for="bannerInput">Заголовок сверху</label>
+          <input type="text" id="bannerInput" value="Смотри до конца" />
         </div>
-        <input type="range" id="clipDurSlider" min="5" max="60" value="15" />
+
+        <div style="margin-bottom: 12px;">
+          <label for="captionInput">Пример субтитров</label>
+          <input type="text" id="captionInput" value="Этот момент никто не ожидал" />
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div>
+            <label for="subStyleSelect">Стиль субтитров</label>
+            <select id="subStyleSelect">
+              <option value="yellow">Жёлтый капс</option>
+              <option value="white-box">Белый с плашкой</option>
+              <option value="clean">Обычный текст</option>
+            </select>
+          </div>
+          <div>
+            <label for="clipsCountSelect">Сколько роликов сделать</label>
+            <select id="clipsCountSelect">
+              <option value="3">3 ролика</option>
+              <option value="5" selected>5 роликов</option>
+              <option value="8">8 роликов</option>
+              <option value="10">10 роликов</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="switch-row">
+          <span>Подсвечивать активное слово</span>
+          <input type="checkbox" id="highlightWordCheck" checked />
+        </div>
+
+        <button class="btn btn-primary" id="startCutBtn">Запустить нарезку</button>
       </div>
-    </section>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-title">Предпросмотр вертикального кадра</div>
+        <div class="card-sub" id="previewSummary">Фон снизу: 50% · Subway Surfers · 5 роликов</div>
+
+        <div class="phone-wrap">
+          <div class="phone">
+            <div class="split-top" id="previewTop">
+              <video id="mirrorVideo" muted loop playsinline class="hidden"></video>
+              <div class="banner-overlay" id="previewBanner">Смотри до конца</div>
+              <div class="caption-overlay yellow" id="previewCaption">Этот момент никто не ожидал</div>
+            </div>
+            <div class="split-bottom" id="previewBottom">
+              <strong id="previewBgName">Subway Surfers — Ночной забег</strong>
+              <span>Фоновый слой</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="progress-box">
+          <div class="progress-head">
+            <span id="stageLabel">Готово к запуску</span>
+            <span id="percentLabel">0%</span>
+          </div>
+          <ul class="step-list" id="stepList">
+            <li class="step-item" data-step="0"><span class="mark">·</span> Проверка ссылки / файла</li>
+            <li class="step-item" data-step="1"><span class="mark">·</span> Извлечение звука</li>
+            <li class="step-item" data-step="2"><span class="mark">·</span> Расшифровка речи</li>
+            <li class="step-item" data-step="3"><span class="mark">·</span> Поиск ярких моментов</li>
+            <li class="step-item" data-step="4"><span class="mark">·</span> Нарезка на части</li>
+            <li class="step-item" data-step="5"><span class="mark">·</span> Сборка вертикальных роликов</li>
+          </ul>
+        </div>
+
+        <div class="stats-strip">
+          <div class="stat-box">
+            <strong id="statReady">0</strong>
+            <span>Готово</span>
+          </div>
+          <div class="stat-box">
+            <strong id="statWork">0</strong>
+            <span>В работе</span>
+          </div>
+          <div class="stat-box">
+            <strong id="statTotal">5</strong>
+            <span>План</span>
+          </div>
+        </div>
+      </div>
+    </div>
   </main>
 
-  <div class="status-toast" id="toast"></div>
+  <section id="tab-ready" class="container hidden" style="grid-template-columns: 1fr;">
+    <div class="card">
+      <div class="card-title">Готовые ролики</div>
+      <div class="card-sub">Список собранных нарезок из текущей сессии</div>
+      <div id="readyList" style="font-size: 13px; color: var(--muted);">Пока нет готовых роликов. Запусти нарезку на первой вкладке.</div>
+    </div>
+  </section>
 
-  <video id="mainVideoEl" loop muted playsinline crossorigin="anonymous" style="display:none;"></video>
-  <video id="bgVideoEl" loop muted playsinline crossorigin="anonymous" style="display:none;"></video>
+  <section id="tab-profile" class="container hidden" style="grid-template-columns: 1fr;">
+    <div class="card">
+      <div class="card-title">Профиль студии</div>
+      <div class="card-sub">Локальная рабочая станция LVZH CUTS</div>
+      <p style="font-size: 13px; color: var(--muted);">Режим: Десктопное окно · Без ограничений по количеству черновиков</p>
+    </div>
+  </section>
 
   <script>
-    const canvas = document.getElementById('previewCanvas');
-    const ctx = canvas.getContext('2d');
-    const mainVideo = document.getElementById('mainVideoEl');
-    const bgVideo = document.getElementById('bgVideoEl');
+    const BACKGROUNDS = [
+      { id: "sw1", name: "Subway Surfers — Город", cat: "subway" },
+      { id: "sw2", name: "Subway Surfers — Метро", cat: "subway" },
+      { id: "gta1", name: "GTA — Ночной хайвей", cat: "gta" },
+      { id: "gta2", name: "GTA — Трюки на рампе", cat: "gta" },
+      { id: "mc1", name: "Minecraft — Паркур в небе", cat: "minecraft" },
+      { id: "pk1", name: "Паркур — Крыши города", cat: "parkour" }
+    ];
 
-    const state = {
-      playing: true,
-      hasMainVideo: false,
-      hasBgVideo: false,
-      layout: 'split',
-      textStyle: 'neon',
-      flareIntensity: 0.75,
-      zoom: 1.05,
-      fontSize: 42,
-      clipDuration: 15,
-      simTime: 0,
-      lastFrame: performance.now(),
-      banner: 'ЭТОТ МОМЕНТ ВЗОРВАЛ ИНТЕРНЕТ 🔥',
-      caption: 'СМОТРИ ДО КОНЦА, ЧТО ОН СДЕЛАЛ...'
-    };
+    const STEPS = [
+      "Проверка ссылки / файла",
+      "Извлечение звука",
+      "Расшифровка речи",
+      "Поиск ярких моментов",
+      "Нарезка на части",
+      "Сборка вертикальных роликов"
+    ];
 
-    function showToast(msg) {
-      const toast = document.getElementById('toast');
-      toast.textContent = msg;
-      toast.style.display = 'block';
-      clearTimeout(toast._t);
-      toast._t = setTimeout(() => { toast.style.display = 'none'; }, 3500);
+    let selectedBg = BACKGROUNDS[0];
+    let activeCat = "all";
+    let bgPercent = 50;
+    let readyClips = [];
+
+    // Переключение вкладок
+    document.querySelectorAll(".nav-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.tab;
+        document.getElementById("tab-studio").classList.toggle("hidden", tab !== "studio");
+        document.getElementById("tab-ready").classList.toggle("hidden", tab !== "ready");
+        document.getElementById("tab-profile").classList.toggle("hidden", tab !== "profile");
+      });
+    });
+
+    // Источник: ссылка или файл
+    document.getElementById("modeLinkBtn").addEventListener("click", () => {
+      document.getElementById("modeLinkBtn").classList.add("active");
+      document.getElementById("modeFileBtn").classList.remove("active");
+      document.getElementById("linkInputWrap").classList.remove("hidden");
+      document.getElementById("fileInputWrap").classList.add("hidden");
+    });
+
+    document.getElementById("modeFileBtn").addEventListener("click", () => {
+      document.getElementById("modeFileBtn").classList.add("active");
+      document.getElementById("modeLinkBtn").classList.remove("active");
+      document.getElementById("fileInputWrap").classList.remove("hidden");
+      document.getElementById("linkInputWrap").classList.add("hidden");
+    });
+
+    function extractYouTubeId(url) {
+      const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : null;
     }
 
-    document.getElementById('mainVideoInput').addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      mainVideo.src = URL.createObjectURL(file);
-      mainVideo.play();
-      state.hasMainVideo = true;
-      document.getElementById('mainVideoName').textContent = '✅ ' + file.name;
-      showToast('Основное видео загружено!');
-    });
+    function applyVideoSource(rawUrl, fileObj) {
+      const box = document.getElementById("sourcePreviewBox");
+      const vid = document.getElementById("sourceHtmlVideo");
+      const yt = document.getElementById("sourceYtFrame");
+      const mirror = document.getElementById("mirrorVideo");
+      const status = document.getElementById("sourceStatusText");
+      const badge = document.getElementById("sourceTypeBadge");
 
-    document.getElementById('bgVideoInput').addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      bgVideo.src = URL.createObjectURL(file);
-      bgVideo.play();
-      state.hasBgVideo = true;
-      document.getElementById('bgVideoName').textContent = '✅ ' + file.name;
-      showToast('Фоновый геймплей загружен!');
-    });
+      vid.classList.add("hidden");
+      yt.classList.add("hidden");
+      mirror.classList.add("hidden");
 
-    document.querySelectorAll('#layoutChips .chip').forEach(chip => {
-      chip.addEventListener('click', () => {
-        document.querySelectorAll('#layoutChips .chip').forEach(c => c.classList.remove('active'));
-        chip.classList.add('active');
-        state.layout = chip.dataset.layout;
-      });
-    });
+      if (fileObj) {
+        const objUrl = URL.createObjectURL(fileObj);
+        vid.src = objUrl;
+        mirror.src = objUrl;
+        vid.classList.remove("hidden");
+        mirror.classList.remove("hidden");
+        vid.play().catch(() => {});
+        mirror.play().catch(() => {});
+        status.textContent = fileObj.name;
+        badge.textContent = "Локальный файл";
+        box.classList.add("visible");
+        return;
+      }
 
-    document.querySelectorAll('#styleChips .chip').forEach(chip => {
-      chip.addEventListener('click', () => {
-        document.querySelectorAll('#styleChips .chip').forEach(c => c.classList.remove('active'));
-        chip.classList.add('active');
-        state.textStyle = chip.dataset.style;
-      });
-    });
+      const trimmed = (rawUrl || "").trim();
+      if (!trimmed) return;
 
-    document.getElementById('flareSlider').addEventListener('input', (e) => {
-      state.flareIntensity = e.target.value / 100;
-      document.getElementById('flareVal').textContent = e.target.value + '%';
-    });
-
-    document.getElementById('zoomSlider').addEventListener('input', (e) => {
-      state.zoom = e.target.value / 100;
-      document.getElementById('zoomVal').textContent = e.target.value + '%';
-    });
-
-    document.getElementById('fontSizeSlider').addEventListener('input', (e) => {
-      state.fontSize = Number(e.target.value);
-      document.getElementById('fontSizeVal').textContent = e.target.value + 'px';
-    });
-
-    document.getElementById('clipDurSlider').addEventListener('input', (e) => {
-      state.clipDuration = Number(e.target.value);
-      document.getElementById('clipDurVal').textContent = e.target.value + ' сек';
-    });
-
-    document.getElementById('bannerText').addEventListener('input', (e) => {
-      state.banner = e.target.value;
-    });
-
-    document.getElementById('captionText').addEventListener('input', (e) => {
-      state.caption = e.target.value;
-    });
-
-    document.getElementById('playPauseBtn').addEventListener('click', () => {
-      state.playing = !state.playing;
-      document.getElementById('playPauseBtn').textContent = state.playing ? '⏸ Пауза' : '▶ Пуск';
-      if (state.playing) {
-        if (state.hasMainVideo) mainVideo.play();
-        if (state.hasBgVideo) bgVideo.play();
+      const ytId = extractYouTubeId(trimmed);
+      if (ytId) {
+        yt.src = `https://www.youtube.com/embed/${ytId}`;
+        yt.classList.remove("hidden");
+        status.textContent = `YouTube ID: ${ytId}`;
+        badge.textContent = "YouTube";
+        box.classList.add("visible");
       } else {
-        mainVideo.pause();
-        bgVideo.pause();
+        vid.src = trimmed;
+        mirror.src = trimmed;
+        vid.classList.remove("hidden");
+        mirror.classList.remove("hidden");
+        vid.play().catch(() => {});
+        mirror.play().catch(() => {});
+        status.textContent = trimmed;
+        badge.textContent = "Прямая ссылка";
+        box.classList.add("visible");
       }
-    });
-
-    document.getElementById('resetBtn').addEventListener('click', () => {
-      state.simTime = 0;
-      if (state.hasMainVideo) mainVideo.currentTime = 0;
-      if (state.hasBgVideo) bgVideo.currentTime = 0;
-    });
-
-    document.getElementById('demoModeBtn').addEventListener('click', () => {
-      state.hasMainVideo = false;
-      state.hasBgVideo = false;
-      document.getElementById('mainVideoName').textContent = '✨ Включён демо-поток с бликами';
-      document.getElementById('bgVideoName').textContent = '🎮 Встроенный неоновый раннер';
-      showToast('Активирован глянцевый демо-режим!');
-    });
-
-    function drawVideoCover(video, x, y, w, h, zoom = 1) {
-      const vw = video.videoWidth || 16;
-      const vh = video.videoHeight || 9;
-      const scale = Math.max(w / vw, h / vh) * zoom;
-      const dw = vw * scale;
-      const dh = vh * scale;
-      const dx = x + (w - dw) / 2;
-      const dy = y + (h - dh) / 2;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x, y, w, h);
-      ctx.clip();
-      ctx.drawImage(video, dx, dy, dw, dh);
-      ctx.restore();
     }
 
-    function drawDemoMain(x, y, w, h, t) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x, y, w, h);
-      ctx.clip();
+    document.getElementById("loadUrlBtn").addEventListener("click", () => {
+      applyVideoSource(document.getElementById("videoUrlInput").value, null);
+    });
 
-      const grad = ctx.createLinearGradient(x, y, x + w, y + h);
-      grad.addColorStop(0, '#140c2e');
-      grad.addColorStop(0.5, '#2b1055');
-      grad.addColorStop(1, '#09192f');
-      ctx.fillStyle = grad;
-      ctx.fillRect(x, y, w, h);
+    document.getElementById("videoUrlInput").addEventListener("change", (e) => {
+      applyVideoSource(e.target.value, null);
+    });
 
-      const cx = x + w / 2;
-      const cy = y + h * 0.54;
-      for (let i = 4; i >= 1; i--) {
-        const r = 42 + i * 24 + Math.sin(t * 4 + i) * 8;
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.strokeStyle = i % 2 === 0 ? 'rgba(0, 245, 212, 0.45)' : 'rgba(255, 42, 133, 0.45)';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-      }
+    document.getElementById("localVideoFile").addEventListener("change", (e) => {
+      const f = e.target.files[0];
+      if (f) applyVideoSource("", f);
+    });
 
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 22px Unbounded, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('DEMO STREAM 4K', cx, cy + 8);
-      ctx.restore();
+    // Доля фона
+    document.querySelectorAll(".ratio-item").forEach(item => {
+      item.addEventListener("click", () => {
+        document.querySelectorAll(".ratio-item").forEach(r => r.classList.remove("active"));
+        item.classList.add("active");
+        bgPercent = Number(item.dataset.bg);
+        updatePreview();
+      });
+    });
+
+    // Фильтр и выбор фона
+    document.querySelectorAll("#bgFilterRow .pill").forEach(pill => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll("#bgFilterRow .pill").forEach(p => p.classList.remove("active"));
+        pill.classList.add("active");
+        activeCat = pill.dataset.cat;
+        renderBgList();
+      });
+    });
+
+    function renderBgList() {
+      const grid = document.getElementById("bgGrid");
+      grid.innerHTML = "";
+      const list = activeCat === "all" ? BACKGROUNDS : BACKGROUNDS.filter(b => b.cat === activeCat);
+      list.forEach(item => {
+        const el = document.createElement("div");
+        el.className = "bg-card" + (selectedBg.id === item.id ? " active" : "");
+        el.innerHTML = `<div>${item.name}</div><div class="bg-cat">${item.cat}</div>`;
+        el.addEventListener("click", () => {
+          selectedBg = item;
+          renderBgList();
+          updatePreview();
+        });
+        grid.appendChild(el);
+      });
     }
 
-    function drawBuiltInRunner(x, y, w, h, t) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x, y, w, h);
-      ctx.clip();
+    function updatePreview() {
+      const banner = document.getElementById("bannerInput").value.trim() || "Смотри до конца";
+      const caption = document.getElementById("captionInput").value.trim() || "Субтитры";
+      const style = document.getElementById("subStyleSelect").value;
+      const count = Number(document.getElementById("clipsCountSelect").value);
 
-      const sky = ctx.createLinearGradient(x, y, x, y + h);
-      sky.addColorStop(0, '#090d1f');
-      sky.addColorStop(1, '#1c0f36');
-      ctx.fillStyle = sky;
-      ctx.fillRect(x, y, w, h);
+      document.getElementById("previewBanner").textContent = banner;
+      const capEl = document.getElementById("previewCaption");
+      capEl.textContent = caption;
+      capEl.className = "caption-overlay " + style;
 
-      const horizonY = y + h * 0.22;
-      const bottomY = y + h;
-      ctx.fillStyle = '#11162b';
-      ctx.beginPath();
-      ctx.moveTo(x + w * 0.32, horizonY);
-      ctx.lineTo(x + w * 0.68, horizonY);
-      ctx.lineTo(x + w * 0.96, bottomY);
-      ctx.lineTo(x + w * 0.04, bottomY);
-      ctx.closePath();
-      ctx.fill();
+      const botEl = document.getElementById("previewBottom");
+      if (bgPercent === 0) {
+        botEl.style.display = "none";
+      } else {
+        botEl.style.display = "flex";
+        botEl.style.height = bgPercent + "%";
+      }
+      document.getElementById("previewBgName").textContent = selectedBg.name;
+      document.getElementById("previewSummary").textContent =
+        `Фон снизу: ${bgPercent}% · ${selectedBg.name} · ${count} роликов`;
+      document.getElementById("statTotal").textContent = count;
+    }
 
-      ctx.strokeStyle = '#00f5d4';
-      ctx.lineWidth = 3;
-      [-0.12, 0, 0.12].forEach(offset => {
-        ctx.beginPath();
-        ctx.moveTo(x + w * (0.5 + offset * 0.6), horizonY);
-        ctx.lineTo(x + w * (0.5 + offset * 2.4), bottomY);
-        ctx.stroke();
+    ["bannerInput", "captionInput", "subStyleSelect", "clipsCountSelect"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updatePreview);
+      document.getElementById(id).addEventListener("change", updatePreview);
+    });
+
+    // Запуск нарезки
+    let runningTimer = null;
+    document.getElementById("startCutBtn").addEventListener("click", () => {
+      if (runningTimer) clearInterval(runningTimer);
+      const count = Number(document.getElementById("clipsCountSelect").value);
+      const banner = document.getElementById("bannerInput").value.trim() || "Нарезка";
+      const items = document.querySelectorAll("#stepList .step-item");
+      items.forEach(li => {
+        li.classList.remove("done");
+        li.querySelector(".mark").textContent = "·";
       });
 
-      const speed = (t * 240) % 40;
-      ctx.strokeStyle = 'rgba(255, 42, 133, 0.45)';
-      for (let py = horizonY + speed; py < bottomY; py += 40) {
-        const ratio = (py - horizonY) / (bottomY - horizonY);
-        const halfW = w * (0.18 + ratio * 0.28);
-        ctx.beginPath();
-        ctx.moveTo(x + w / 2 - halfW, py);
-        ctx.lineTo(x + w / 2 + halfW, py);
-        ctx.stroke();
-      }
+      let idx = 0;
+      document.getElementById("statWork").textContent = count;
+      document.getElementById("statReady").textContent = 0;
 
-      const lane = Math.sin(t * 2.2) * (w * 0.22);
-      const jump = Math.abs(Math.sin(t * 5)) * 34;
-      const px = x + w / 2 + lane;
-      const py = bottomY - 75 - jump;
-
-      ctx.shadowColor = '#ff2a85';
-      ctx.shadowBlur = 24;
-      ctx.fillStyle = '#ff2a85';
-      ctx.beginPath();
-      ctx.arc(px, py, 22, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(px - 6, py - 6, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
-
-      ctx.restore();
-    }
-
-    function drawLensFlares(t) {
-      if (state.flareIntensity <= 0.01) return;
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = state.flareIntensity;
-
-      const f1x = 120 + Math.sin(t * 1.1) * 90;
-      const f1y = 190 + Math.cos(t * 0.8) * 60;
-      const g1 = ctx.createRadialGradient(f1x, f1y, 5, f1x, f1y, 190);
-      g1.addColorStop(0, 'rgba(255, 180, 230, 0.75)');
-      g1.addColorStop(0.4, 'rgba(255, 42, 133, 0.35)');
-      g1.addColorStop(1, 'rgba(255, 42, 133, 0)');
-      ctx.fillStyle = g1;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      const f2x = 420 + Math.cos(t * 0.9) * 80;
-      const f2y = 740 + Math.sin(t * 1.2) * 70;
-      const g2 = ctx.createRadialGradient(f2x, f2y, 5, f2x, f2y, 210);
-      g2.addColorStop(0, 'rgba(200, 255, 250, 0.7)');
-      g2.addColorStop(0.4, 'rgba(0, 245, 212, 0.3)');
-      g2.addColorStop(1, 'rgba(0, 245, 212, 0)');
-      ctx.fillStyle = g2;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      const sweepX = ((t * 140) % 900) - 200;
-      const sweep = ctx.createLinearGradient(sweepX, 0, sweepX + 180, 960);
-      sweep.addColorStop(0, 'rgba(255,255,255,0)');
-      sweep.addColorStop(0.5, 'rgba(255,255,255,0.16)');
-      sweep.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = sweep;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      ctx.restore();
-    }
-
-    function drawOverlays(t) {
-      if (state.banner.trim()) {
-        ctx.save();
-        const bx = 34;
-        const by = 38;
-        const bw = canvas.width - 68;
-        const bh = 68;
-
-        ctx.shadowColor = 'rgba(0, 245, 212, 0.55)';
-        ctx.shadowBlur = 22;
-        const bGrad = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
-        bGrad.addColorStop(0, 'rgba(18, 22, 42, 0.9)');
-        bGrad.addColorStop(1, 'rgba(42, 16, 66, 0.9)');
-        ctx.fillStyle = bGrad;
-        ctx.beginPath();
-        ctx.roundRect(bx, by, bw, bh, 20);
-        ctx.fill();
-
-        ctx.strokeStyle = 'rgba(0, 245, 212, 0.7)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '800 20px Montserrat, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(state.banner.slice(0, 36), canvas.width / 2, by + bh / 2);
-        ctx.restore();
-      }
-
-      if (state.caption.trim()) {
-        ctx.save();
-        const bounce = 1 + Math.sin(t * 7) * 0.03;
-        ctx.translate(canvas.width / 2, canvas.height * 0.5);
-        ctx.scale(bounce, bounce);
-
-        ctx.font = `900 ${state.fontSize}px Unbounded, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-
-        const words = state.caption.toUpperCase().split(' ');
-        const lines = [];
-        let cur = '';
-        words.forEach(w => {
-          if ((cur + ' ' + w).trim().length > 16) {
-            lines.push(cur.trim());
-            cur = w;
-          } else {
-            cur += ' ' + w;
-          }
-        });
-        if (cur.trim()) lines.push(cur.trim());
-
-        lines.forEach((line, idx) => {
-          const ly = (idx - (lines.length - 1) / 2) * (state.fontSize * 1.22);
-          ctx.lineWidth = 9;
-          ctx.strokeStyle = '#05060b';
-          ctx.strokeText(line, 0, ly);
-
-          if (state.textStyle === 'neon') {
-            ctx.shadowColor = '#00f5d4';
-            ctx.shadowBlur = 24;
-            ctx.fillStyle = '#ffffff';
-          } else if (state.textStyle === 'gold') {
-            ctx.shadowColor = '#ff9f1c';
-            ctx.shadowBlur = 20;
-            ctx.fillStyle = '#ffd166';
-          } else {
-            ctx.shadowColor = '#ff2a85';
-            ctx.shadowBlur = 18;
-            ctx.fillStyle = '#ff70a6';
-          }
-          ctx.fillText(line, 0, ly);
-        });
-        ctx.restore();
-      }
-    }
-
-    function renderLoop(now) {
-      const dt = (now - state.lastFrame) / 1000;
-      state.lastFrame = now;
-
-      if (state.playing) {
-        state.simTime += dt;
-        if (state.simTime > state.clipDuration) state.simTime = 0;
-      }
-
-      const t = state.simTime;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      let topH = canvas.height * 0.5;
-      if (state.layout === 'top70') topH = canvas.height * 0.68;
-      if (state.layout === 'full') topH = canvas.height;
-
-      if (state.hasMainVideo && mainVideo.readyState >= 2) {
-        drawVideoCover(mainVideo, 0, 0, canvas.width, topH, state.zoom);
-      } else {
-        drawDemoMain(0, 0, canvas.width, topH, t);
-      }
-
-      if (state.layout !== 'full') {
-        const botY = topH;
-        const botH = canvas.height - topH;
-        if (state.hasBgVideo && bgVideo.readyState >= 2) {
-          drawVideoCover(bgVideo, 0, botY, canvas.width, botH, 1.02);
+      runningTimer = setInterval(() => {
+        if (idx < STEPS.length) {
+          items[idx].classList.add("done");
+          items[idx].querySelector(".mark").textContent = "✓";
+          const pct = Math.round(((idx + 1) / STEPS.length) * 100);
+          document.getElementById("stageLabel").textContent = STEPS[idx];
+          document.getElementById("percentLabel").textContent = pct + "%";
+          idx++;
         } else {
-          drawBuiltInRunner(0, botY, canvas.width, botH, t);
+          clearInterval(runningTimer);
+          document.getElementById("stageLabel").textContent = "Готово";
+          document.getElementById("percentLabel").textContent = "100%";
+          document.getElementById("statWork").textContent = 0;
+          document.getElementById("statReady").textContent = count;
+
+          const created = [];
+          for (let i = 1; i <= count; i++) {
+            created.push(`${banner} — часть ${i} (${selectedBg.name})`);
+          }
+          readyClips = created.concat(readyClips);
+          renderReadyList();
         }
+      }, 450);
+    });
 
-        ctx.save();
-        ctx.shadowColor = '#00f5d4';
-        ctx.shadowBlur = 18;
-        ctx.fillStyle = '#00f5d4';
-        ctx.fillRect(0, botY - 2, canvas.width, 4);
-        ctx.restore();
+    function renderReadyList() {
+      const wrap = document.getElementById("readyList");
+      if (!readyClips.length) {
+        wrap.textContent = "Пока нет готовых роликов.";
+        return;
       }
-
-      drawLensFlares(t);
-      drawOverlays(t);
-
-      document.getElementById('timeDisplay').textContent =
-        `00:${t.toFixed(1).padStart(4, '0')} / 00:${state.clipDuration.toFixed(1).padStart(4, '0')}`;
-      document.getElementById('seekSlider').value = Math.floor((t / state.clipDuration) * 1000);
-
-      requestAnimationFrame(renderLoop);
+      wrap.innerHTML = readyClips.map(title =>
+        `<div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;background:var(--bg);color:var(--text);">${title}</div>`
+      ).join("");
     }
 
-    document.getElementById('seekSlider').addEventListener('input', (e) => {
-      state.simTime = (e.target.value / 1000) * state.clipDuration;
-      if (state.hasMainVideo && mainVideo.duration) {
-        mainVideo.currentTime = state.simTime % mainVideo.duration;
-      }
-    });
-
-    document.getElementById('exportBtn').addEventListener('click', () => {
-      const stream = canvas.captureStream(30);
-      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
-      const chunks = [];
-
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunks.push(e.data);
-      };
-
-      recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: 'video/webm' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `vibe-clip-${Date.now()}.webm`;
-        a.click();
-        showToast('✅ Клип готов и скачан!');
-      };
-
-      state.simTime = 0;
-      state.playing = true;
-      recorder.start();
-      showToast(`🎬 Идёт рендер клипа (${state.clipDuration} сек)...`);
-
-      setTimeout(() => {
-        if (recorder.state !== 'inactive') recorder.stop();
-      }, state.clipDuration * 1000);
-    });
-
-    requestAnimationFrame(renderLoop);
+    renderBgList();
+    updatePreview();
   </script>
 </body>
 </html>
@@ -1090,7 +960,7 @@ def find_app_browser():
 
 
 def main():
-    temp_dir = tempfile.mkdtemp(prefix="vibe_clipper_")
+    temp_dir = tempfile.mkdtemp(prefix="lvzh_cuts_")
     index_path = os.path.join(temp_dir, "index.html")
     with open(index_path, "w", encoding="utf-8") as f:
         f.write(HTML_CONTENT)
@@ -1098,16 +968,15 @@ def main():
     server, port = start_local_server(temp_dir)
     url = f"http://127.0.0.1:{port}/index.html"
 
-    # 1. Пробуем нативное окно pywebview, если установлено
     try:
         import webview
         webview.create_window(
-            "VIBE CLIPPER PRO - Студия нарезки Shorts / Reels / TikTok",
+            "LVZH CUTS - Студия нарезок",
             url,
-            width=1360,
-            height=860,
-            min_size=(1024, 720),
-            background_color="#06070d",
+            width=1280,
+            height=820,
+            min_size=(960, 680),
+            background_color="#0b0c10",
         )
         webview.start()
         server.shutdown()
@@ -1115,15 +984,14 @@ def main():
     except Exception:
         pass
 
-    # 2. Иначе запускаем отдельное окно приложения (--app) без вкладок и адресной строки
     browser = find_app_browser()
-    profile_dir = tempfile.mkdtemp(prefix="vibe_app_profile_")
+    profile_dir = tempfile.mkdtemp(prefix="lvzh_cuts_profile_")
     if browser:
         proc = subprocess.Popen([
             browser,
             f"--app={url}",
             f"--user-data-dir={profile_dir}",
-            "--window-size=1360,860",
+            "--window-size=1280,820",
         ])
         try:
             while proc.poll() is None:
@@ -1133,33 +1001,12 @@ def main():
     else:
         import tkinter as tk
         root = tk.Tk()
-        root.title("VIBE CLIPPER PRO")
-        root.geometry("460x180")
-        root.configure(bg="#06070d")
-        tk.Label(
-            root,
-            text="VIBE CLIPPER PRO запущен",
-            fg="#00f5d4",
-            bg="#06070d",
-            font=("Segoe UI", 14, "bold"),
-        ).pack(pady=(24, 6))
-        tk.Label(
-            root,
-            text=url,
-            fg="#f8fafc",
-            bg="#06070d",
-            font=("Segoe UI", 10),
-        ).pack(pady=4)
-        tk.Button(
-            root,
-            text="Закрыть приложение",
-            command=root.destroy,
-            bg="#8b5cf6",
-            fg="#ffffff",
-            relief="flat",
-            padx=16,
-            pady=8,
-        ).pack(pady=16)
+        root.title("LVZH CUTS")
+        root.geometry("420x160")
+        root.configure(bg="#0b0c10")
+        tk.Label(root, text="LVZH CUTS запущен", fg="#f3f4f6", bg="#0b0c10", font=("Segoe UI", 13, "bold")).pack(pady=(22, 6))
+        tk.Label(root, text=url, fg="#8b92a5", bg="#0b0c10", font=("Segoe UI", 10)).pack()
+        tk.Button(root, text="Закрыть", command=root.destroy, bg="#3b82f6", fg="#fff", relief="flat", padx=14, pady=6).pack(pady=14)
         root.mainloop()
         server.shutdown()
 
