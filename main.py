@@ -1,9 +1,16 @@
-<!DOCTYPE html>
+import os
+import sys
+import tempfile
+import threading
+import webbrowser
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+HTML_CONTENT = r"""<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VIBE CLIPPER PRO — Студия нарезки Shorts / Reels / TikTok</title>
+  <title>VIBE CLIPPER PRO - Студия нарезки Shorts / Reels / TikTok</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
@@ -13,11 +20,9 @@
       --bg-panel: rgba(15, 18, 32, 0.62);
       --bg-card: rgba(24, 29, 52, 0.55);
       --border-glass: rgba(255, 255, 255, 0.14);
-      --border-glow: rgba(139, 92, 246, 0.55);
       --neon-cyan: #00f5d4;
       --neon-pink: #ff2a85;
       --neon-purple: #8b5cf6;
-      --neon-gold: #ffd166;
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
     }
@@ -38,7 +43,6 @@
       position: relative;
     }
 
-    /* === ЖИВЫЕ СВЕТОВЫЕ БЛИКИ И АТМОСФЕРА AFTER EFFECTS === */
     .ambient-canvas {
       position: fixed;
       inset: 0;
@@ -82,7 +86,6 @@
       animation-duration: 18s;
     }
 
-    /* Анаморфный горизонтальный луч */
     .anamorphic-beam {
       position: fixed;
       top: 18%;
@@ -109,7 +112,6 @@
       100% { opacity: 0.85; transform: scaleX(1.04) translateY(8px); }
     }
 
-    /* Стеклянный блик при наведении */
     .glossy-box {
       position: relative;
       background: var(--bg-panel);
@@ -146,7 +148,6 @@
       left: 160%;
     }
 
-    /* === ВЕРХНЯЯ ПАНЕЛЬ === */
     header {
       position: relative;
       z-index: 10;
@@ -176,7 +177,6 @@
       font-size: 18px;
       color: #fff;
       box-shadow: 0 0 24px rgba(255, 42, 133, 0.65), inset 0 2px 4px rgba(255,255,255,0.6);
-      position: relative;
     }
 
     .logo-title {
@@ -187,7 +187,6 @@
       background: linear-gradient(90deg, #fff 0%, var(--neon-cyan) 50%, var(--neon-pink) 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      text-shadow: 0 0 25px rgba(0, 245, 212, 0.25);
     }
 
     .logo-sub {
@@ -238,17 +237,12 @@
       box-shadow: 0 0 28px rgba(255, 42, 133, 0.55), inset 0 2px 3px rgba(255,255,255,0.65);
     }
 
-    .btn-primary:hover {
-      box-shadow: 0 0 38px rgba(0, 245, 212, 0.75), inset 0 2px 4px rgba(255,255,255,0.8);
-    }
-
     @keyframes gradientShift {
       0% { background-position: 0% 50%; }
       50% { background-position: 100% 50%; }
       100% { background-position: 0% 50%; }
     }
 
-    /* === ОСНОВНАЯ СЕТКА СТУДИИ === */
     .studio-grid {
       position: relative;
       z-index: 5;
@@ -293,7 +287,6 @@
       box-shadow: 0 0 12px var(--neon-cyan);
     }
 
-    /* Карточки загрузки */
     .upload-zone {
       border: 1.5px dashed rgba(0, 245, 212, 0.45);
       border-radius: 18px;
@@ -368,10 +361,9 @@
       font-size: 13px;
       font-weight: 600;
       outline: none;
-      transition: border-color 0.2s, box-shadow 0.2s;
     }
 
-    input[type="text"]:focus, textarea:focus, select:focus {
+    input[type="text"]:focus, textarea:focus {
       border-color: var(--neon-cyan);
       box-shadow: 0 0 16px rgba(0, 245, 212, 0.25);
     }
@@ -422,7 +414,6 @@
       box-shadow: 0 0 18px rgba(0, 245, 212, 0.3);
     }
 
-    /* === ЦЕНТРАЛЬНАЯ СЦЕНА ПРЕВЬЮ 9:16 === */
     .stage-center {
       display: flex;
       flex-direction: column;
@@ -444,7 +435,6 @@
         inset 0 1px 2px rgba(255, 255, 255, 0.6);
     }
 
-    /* Глянцевый диагональный блик на стекле экрана */
     .phone-frame::after {
       content: "";
       position: absolute;
@@ -508,7 +498,6 @@
 </head>
 <body>
 
-  <!-- Световые блики и анаморфный луч -->
   <div class="ambient-canvas">
     <div class="flare flare-1"></div>
     <div class="flare flare-2"></div>
@@ -532,7 +521,6 @@
   </header>
 
   <main class="studio-grid">
-    <!-- ЛЕВАЯ ПАНЕЛЬ: ИСТОЧНИКИ И SPLIT-SCREEN -->
     <section class="panel glossy-box">
       <div class="panel-title"><span class="dot"></span> 1. Видео и Split-Screen</div>
 
@@ -574,7 +562,6 @@
       </div>
     </section>
 
-    <!-- ЦЕНТР: ПРЕВЬЮ 9:16 И ТАЙМЛАЙН -->
     <section class="stage-center">
       <div class="phone-frame">
         <canvas id="previewCanvas" width="540" height="960"></canvas>
@@ -590,7 +577,6 @@
       </div>
     </section>
 
-    <!-- ПРАВАЯ ПАНЕЛЬ: БАННЕР, СУБТИТРЫ И ЭФФЕКТЫ -->
     <section class="panel glossy-box">
       <div class="panel-title"><span class="dot" style="background: var(--neon-pink); box-shadow: 0 0 12px var(--neon-pink);"></span> 2. Плашка и Субтитры</div>
 
@@ -633,14 +619,12 @@
 
   <div class="status-toast" id="toast"></div>
 
-  <!-- Скрытые видео-элементы -->
   <video id="mainVideoEl" loop muted playsinline crossorigin="anonymous" style="display:none;"></video>
   <video id="bgVideoEl" loop muted playsinline crossorigin="anonymous" style="display:none;"></video>
 
   <script>
     const canvas = document.getElementById('previewCanvas');
     const ctx = canvas.getContext('2d');
-
     const mainVideo = document.getElementById('mainVideoEl');
     const bgVideo = document.getElementById('bgVideoEl');
 
@@ -668,7 +652,6 @@
       toast._t = setTimeout(() => { toast.style.display = 'none'; }, 3500);
     }
 
-    // Загрузка основного видео
     document.getElementById('mainVideoInput').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -679,7 +662,6 @@
       showToast('Основное видео загружено!');
     });
 
-    // Загрузка фонового геймплея
     document.getElementById('bgVideoInput').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -690,7 +672,6 @@
       showToast('Фоновый геймплей загружен!');
     });
 
-    // Переключатели режима экрана
     document.querySelectorAll('#layoutChips .chip').forEach(chip => {
       chip.addEventListener('click', () => {
         document.querySelectorAll('#layoutChips .chip').forEach(c => c.classList.remove('active'));
@@ -699,7 +680,6 @@
       });
     });
 
-    // Переключатели стиля субтитров
     document.querySelectorAll('#styleChips .chip').forEach(chip => {
       chip.addEventListener('click', () => {
         document.querySelectorAll('#styleChips .chip').forEach(c => c.classList.remove('active'));
@@ -708,7 +688,6 @@
       });
     });
 
-    // Слайдеры и поля
     document.getElementById('flareSlider').addEventListener('input', (e) => {
       state.flareIntensity = e.target.value / 100;
       document.getElementById('flareVal').textContent = e.target.value + '%';
@@ -763,7 +742,6 @@
       showToast('Активирован глянцевый демо-режим!');
     });
 
-    // Отрисовка видео с кадрированием (cover)
     function drawVideoCover(video, x, y, w, h, zoom = 1) {
       const vw = video.videoWidth || 16;
       const vh = video.videoHeight || 9;
@@ -780,7 +758,6 @@
       ctx.restore();
     }
 
-    // Демо-сцена для верхней половины (если не загружен файл)
     function drawDemoMain(x, y, w, h, t) {
       ctx.save();
       ctx.beginPath();
@@ -794,7 +771,6 @@
       ctx.fillStyle = grad;
       ctx.fillRect(x, y, w, h);
 
-      // Пульсирующий неоновый эквалайзер / сфера
       const cx = x + w / 2;
       const cy = y + h * 0.54;
       for (let i = 4; i >= 1; i--) {
@@ -813,7 +789,6 @@
       ctx.restore();
     }
 
-    // Встроенный стилизованный неоновый раннер для нижней части
     function drawBuiltInRunner(x, y, w, h, t) {
       ctx.save();
       ctx.beginPath();
@@ -826,7 +801,6 @@
       ctx.fillStyle = sky;
       ctx.fillRect(x, y, w, h);
 
-      // Перспективная дорога (3 полосы)
       const horizonY = y + h * 0.22;
       const bottomY = y + h;
       ctx.fillStyle = '#11162b';
@@ -838,7 +812,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Светящиеся рельсы
       ctx.strokeStyle = '#00f5d4';
       ctx.lineWidth = 3;
       [-0.12, 0, 0.12].forEach(offset => {
@@ -848,7 +821,6 @@
         ctx.stroke();
       });
 
-      // Бегущие поперечные шпалы
       const speed = (t * 240) % 40;
       ctx.strokeStyle = 'rgba(255, 42, 133, 0.45)';
       for (let py = horizonY + speed; py < bottomY; py += 40) {
@@ -860,7 +832,6 @@
         ctx.stroke();
       }
 
-      // Персонаж-сфера с неоновым шлейфом
       const lane = Math.sin(t * 2.2) * (w * 0.22);
       const jump = Math.abs(Math.sin(t * 5)) * 34;
       const px = x + w / 2 + lane;
@@ -882,14 +853,12 @@
       ctx.restore();
     }
 
-    // Отрисовка живых световых бликов поверх кадра
     function drawLensFlares(t) {
       if (state.flareIntensity <= 0.01) return;
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
       ctx.globalAlpha = state.flareIntensity;
 
-      // Блик 1 (розово-фиолетовый)
       const f1x = 120 + Math.sin(t * 1.1) * 90;
       const f1y = 190 + Math.cos(t * 0.8) * 60;
       const g1 = ctx.createRadialGradient(f1x, f1y, 5, f1x, f1y, 190);
@@ -899,7 +868,6 @@
       ctx.fillStyle = g1;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Блик 2 (бирюзовый)
       const f2x = 420 + Math.cos(t * 0.9) * 80;
       const f2y = 740 + Math.sin(t * 1.2) * 70;
       const g2 = ctx.createRadialGradient(f2x, f2y, 5, f2x, f2y, 210);
@@ -909,7 +877,6 @@
       ctx.fillStyle = g2;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Скользящий диагональный блик стекла
       const sweepX = ((t * 140) % 900) - 200;
       const sweep = ctx.createLinearGradient(sweepX, 0, sweepX + 180, 960);
       sweep.addColorStop(0, 'rgba(255,255,255,0)');
@@ -921,9 +888,7 @@
       ctx.restore();
     }
 
-    // Отрисовка верхней плашки и субтитров
     function drawOverlays(t) {
-      // Верхний баннер
       if (state.banner.trim()) {
         ctx.save();
         const bx = 34;
@@ -954,7 +919,6 @@
         ctx.restore();
       }
 
-      // Центральные анимированные субтитры
       if (state.caption.trim()) {
         ctx.save();
         const bounce = 1 + Math.sin(t * 7) * 0.03;
@@ -1015,19 +979,16 @@
       const t = state.simTime;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Разметка Split-Screen
       let topH = canvas.height * 0.5;
       if (state.layout === 'top70') topH = canvas.height * 0.68;
       if (state.layout === 'full') topH = canvas.height;
 
-      // Верхняя часть
       if (state.hasMainVideo && mainVideo.readyState >= 2) {
         drawVideoCover(mainVideo, 0, 0, canvas.width, topH, state.zoom);
       } else {
         drawDemoMain(0, 0, canvas.width, topH, t);
       }
 
-      // Нижняя часть
       if (state.layout !== 'full') {
         const botY = topH;
         const botH = canvas.height - topH;
@@ -1037,7 +998,6 @@
           drawBuiltInRunner(0, botY, canvas.width, botH, t);
         }
 
-        // Неоновая разделительная линия между экранами
         ctx.save();
         ctx.shadowColor = '#00f5d4';
         ctx.shadowBlur = 18;
@@ -1049,7 +1009,6 @@
       drawLensFlares(t);
       drawOverlays(t);
 
-      // Обновление UI таймлайна
       document.getElementById('timeDisplay').textContent =
         `00:${t.toFixed(1).padStart(4, '0')} / 00:${state.clipDuration.toFixed(1).padStart(4, '0')}`;
       document.getElementById('seekSlider').value = Math.floor((t / state.clipDuration) * 1000);
@@ -1064,7 +1023,6 @@
       }
     });
 
-    // Экспорт клипа в WebM через MediaRecorder
     document.getElementById('exportBtn').addEventListener('click', () => {
       const stream = canvas.captureStream(30);
       const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
@@ -1098,3 +1056,47 @@
   </script>
 </body>
 </html>
+"""
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+
+def start_local_server(directory):
+    os.chdir(directory)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, port
+
+
+def main():
+    temp_dir = tempfile.mkdtemp(prefix="vibe_clipper_")
+    index_path = os.path.join(temp_dir, "index.html")
+    with open(index_path, "w", encoding="utf-8") as f:
+        f.write(HTML_CONTENT)
+
+    _, port = start_local_server(temp_dir)
+    url = f"http://127.0.0.1:{port}/index.html"
+
+    try:
+        import webview
+        webview.create_window(
+            "VIBE CLIPPER PRO - Студия нарезки Shorts / Reels / TikTok",
+            url,
+            width=1360,
+            height=860,
+            min_size=(1024, 720),
+            background_color="#06070d",
+        )
+        webview.start()
+    except Exception:
+        webbrowser.open(url)
+        input("Студия запущена в браузере. Нажмите Enter для выхода...")
+
+
+if __name__ == "__main__":
+    main()
